@@ -17,7 +17,7 @@ tenant or the bundled catalog-only mode.
 
 ## Windows
 
-1. Extract `ZS-API-Client-windows-x64.zip` and start `ZS API Client.exe`.
+1. Run `ZS-API-Client-windows-x64-setup.exe` and start the installed application.
 2. Confirm the welcome wizard follows the system language and switches between
    Basic and Advanced modes.
 3. Load a guided AI example and confirm it stops at request preview rather
@@ -60,7 +60,7 @@ tenant or the bundled catalog-only mode.
 
 ## macOS
 
-1. Extract `ZS-API-Client-macos-x64.zip`, move the app to Applications, and
+1. Extract `ZS-API-Client-macos-intel-x64.zip` or `ZS-API-Client-macos-arm64.zip`, move the app to Applications, and
    open it through Finder.
 2. Record Gatekeeper behavior for the release's signing state.
 3. Repeat the wizard, guided-AI-preview, Settings, and restart checks above.
@@ -71,3 +71,19 @@ tenant or the bundled catalog-only mode.
 For each platform, record the release tag, archive SHA-256, operating-system
 version, test date, tester, pass/fail result, and any crash or console output.
 Do not include API tokens, tenant names, or client secrets in the record.
+
+## API catalog and everyday presets
+
+1. Confirm the OneAPI explorer exposes 1,763 REST operations and the GraphQL
+   browser exposes 128 queries and 244 types.
+2. Search everyday presets for **ZIdentity · Create user** and load it. Confirm
+   required fields are editable and no request is sent. An empty required value
+   must block Send before transport.
+3. Use **Add or update field…** to add `customAttrsInfo` with a synthetic JSON
+   object, a query parameter, and a header. Confirm existing body fields remain.
+4. Open **API Guide → View full API contract** for the ZCC application-profile
+   list. Confirm `onNetPolicy`, `forwardingProfileActions`, and
+   `forwardingProfileZpaActions` are present without network access.
+5. Load a matching ZIA/ZPA/ZDX/ZCC preset in its legacy product view and confirm
+   it retains the configured product host. A OneAPI operation loaded from a
+   different product view must select OneAPI authentication.

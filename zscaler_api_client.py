@@ -81,7 +81,7 @@ from schedule_services import register_background_schedule, unregister_backgroun
 from zscaler_config_services import CONFIG_SOURCE_URL, load_cenr_index, pac_config_references, pac_line_explanation, search_cenr
 QT_BINDINGS = "PySide6"
 
-__version__ = "2.8.12"
+__version__ = "2.9.0"
 RESPONSE_EXCHANGE_SCHEMA = "https://github.com/yeager/zscaler-api-client/schemas/response-exchange/v1"
 
 # Locale registry. App translations are loaded from translations/ at startup;
@@ -795,7 +795,7 @@ def encode_multipart_body(spec: Dict, maximum_bytes: int) -> tuple[bytes, str]:
 
 
 class NoRedirectHandler(urllib.request.HTTPRedirectHandler):
-    """Prevent approved webhook payloads from being redirected to another origin."""
+    """Keep approved payloads and credentials on their selected destination."""
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         return None
 
@@ -1503,1517 +1503,9 @@ QLabel a {
 """
 
 # Zscaler API Definitions
-ZIA_ENDPOINTS = {
-    "Authentication": {
-        "Authenticate": {
-            "method": "POST",
-            "path": "/api/v1/authenticatedSession",
-            "description": "Authenticate and get session cookie",
-            "body": {"apiKey": "", "username": "", "password": "", "timestamp": ""},
-        },
-        "End Session": {
-            "method": "DELETE",
-            "path": "/api/v1/authenticatedSession",
-            "description": "End authenticated session",
-        },
-    },
-    "Users": {
-        "List Users": {
-            "method": "GET",
-            "path": "/api/v1/users",
-            "description": "Get all users",
-            "params": {"page": "1", "pageSize": "100", "search": ""},
-        },
-        "Get User": {
-            "method": "GET",
-            "path": "/api/v1/users/{userId}",
-            "description": "Get user by ID",
-        },
-        "Create User": {
-            "method": "POST",
-            "path": "/api/v1/users",
-            "description": "Create a new user",
-            "body": {"name": "", "email": "", "department": {"id": 0}, "groups": []},
-        },
-        "Update User": {
-            "method": "PUT",
-            "path": "/api/v1/users/{userId}",
-            "description": "Update existing user",
-            "body": {"name": "", "email": "", "department": {"id": 0}, "groups": []},
-        },
-        "Delete User": {
-            "method": "DELETE",
-            "path": "/api/v1/users/{userId}",
-            "description": "Delete user by ID",
-        },
-        "Bulk Delete Users": {
-            "method": "POST",
-            "path": "/api/v1/users/bulkDelete",
-            "description": "Bulk delete users",
-            "body": {"ids": []},
-        },
-    },
-    "Groups": {
-        "List Groups": {
-            "method": "GET",
-            "path": "/api/v1/groups",
-            "description": "Get all groups",
-        },
-        "Get Group": {
-            "method": "GET",
-            "path": "/api/v1/groups/{groupId}",
-            "description": "Get group by ID",
-        },
-    },
-    "Departments": {
-        "List Departments": {
-            "method": "GET",
-            "path": "/api/v1/departments",
-            "description": "Get all departments",
-        },
-    },
-    "Locations": {
-        "List Locations": {
-            "method": "GET",
-            "path": "/api/v1/locations",
-            "description": "Get all locations",
-        },
-        "Get Location": {
-            "method": "GET",
-            "path": "/api/v1/locations/{locationId}",
-            "description": "Get location by ID",
-        },
-        "Create Location": {
-            "method": "POST",
-            "path": "/api/v1/locations",
-            "description": "Create a new location",
-            "body": {"name": "", "ipAddresses": [], "vpnCredentials": []},
-        },
-    },
-    "URL Categories": {
-        "List URL Categories": {
-            "method": "GET",
-            "path": "/api/v1/urlCategories",
-            "description": "Get all URL categories",
-        },
-        "Get URL Category": {
-            "method": "GET",
-            "path": "/api/v1/urlCategories/{categoryId}",
-            "description": "Get URL category by ID",
-        },
-        "Lookup URL": {
-            "method": "POST",
-            "path": "/api/v1/urlLookup",
-            "description": "Lookup URL categorization",
-            "body": ["example.com"],
-        },
-    },
-    "Firewall Policies": {
-        "List Firewall Rules": {
-            "method": "GET",
-            "path": "/api/v1/firewallRules",
-            "description": "Get all firewall rules",
-        },
-        "Get Firewall Rule": {
-            "method": "GET",
-            "path": "/api/v1/firewallRules/{ruleId}",
-            "description": "Get firewall rule by ID",
-        },
-    },
-    "Admin Audit Logs": {
-        "Get Audit Logs": {
-            "method": "GET",
-            "path": "/api/v1/adminAuditLogs",
-            "description": "Get admin audit logs",
-            "params": {"startTime": "", "endTime": "", "page": "1", "pageSize": "100"},
-        },
-    },
-    "Activation": {
-        "Get Status": {
-            "method": "GET",
-            "path": "/api/v1/status",
-            "description": "Get activation status",
-        },
-        "Activate Changes": {
-            "method": "POST",
-            "path": "/api/v1/status/activate",
-            "description": "Activate pending changes",
-        },
-    },
-    "Security Insights": {
-        "Get Company Risk Score": {
-            "method": "GET",
-            "path": "/api/v1/riskScore",
-            "description": "Get company-wide risk score and trends",
-            "doc_url": "https://help.zscaler.com/zia/api-risk-score",
-        },
-        "Get Risk Score History": {
-            "method": "GET",
-            "path": "/api/v1/riskScore/history",
-            "description": "Get historical risk score data",
-            "params": {"startTime": "", "endTime": ""},
-            "doc_url": "https://help.zscaler.com/zia/api-risk-score",
-        },
-        "Get Insights Summary": {
-            "method": "GET",
-            "path": "/api/v1/insights/summary",
-            "description": "Get security insights summary",
-            "doc_url": "https://help.zscaler.com/zia/api-insights",
-        },
-        "Get Threat Insights": {
-            "method": "GET",
-            "path": "/api/v1/insights/threats",
-            "description": "Get threat-related insights and statistics",
-            "params": {"startTime": "", "endTime": ""},
-            "doc_url": "https://help.zscaler.com/zia/api-insights",
-        },
-    },
-    "Malware Protection": {
-        "Get Malware Summary": {
-            "method": "GET",
-            "path": "/api/v1/malware/summary",
-            "description": "Get malware detection summary (count, types)",
-            "params": {"startTime": "", "endTime": ""},
-            "doc_url": "https://help.zscaler.com/zia/api-malware-protection",
-        },
-        "Get Malware Detections": {
-            "method": "GET",
-            "path": "/api/v1/malware/detections",
-            "description": "Get list of detected malware",
-            "params": {"startTime": "", "endTime": "", "page": "1", "pageSize": "100"},
-            "doc_url": "https://help.zscaler.com/zia/api-malware-protection",
-        },
-        "Get Blocked Malware": {
-            "method": "GET",
-            "path": "/api/v1/malware/blocked",
-            "description": "Get blocked malware statistics",
-            "params": {"startTime": "", "endTime": ""},
-            "doc_url": "https://help.zscaler.com/zia/api-malware-protection",
-        },
-        "Get Malware by Type": {
-            "method": "GET",
-            "path": "/api/v1/malware/byType",
-            "description": "Get malware breakdown by type (virus, trojan, ransomware, etc.)",
-            "params": {"startTime": "", "endTime": ""},
-            "doc_url": "https://help.zscaler.com/zia/api-malware-protection",
-        },
-    },
-    "Reports": {
-        "Get Executive Summary": {
-            "method": "GET",
-            "path": "/api/v1/reports/executive",
-            "description": "Get executive summary report",
-            "params": {"startTime": "", "endTime": ""},
-            "doc_url": "https://help.zscaler.com/zia/api-reports",
-        },
-        "Get Web Traffic Report": {
-            "method": "GET",
-            "path": "/api/v1/reports/webTraffic",
-            "description": "Get web traffic analytics",
-            "params": {"startTime": "", "endTime": "", "groupBy": "user"},
-            "doc_url": "https://help.zscaler.com/zia/api-reports",
-        },
-        "Get Security Report": {
-            "method": "GET",
-            "path": "/api/v1/reports/security",
-            "description": "Get security events report",
-            "params": {"startTime": "", "endTime": ""},
-            "doc_url": "https://help.zscaler.com/zia/api-reports",
-        },
-        "Get Bandwidth Report": {
-            "method": "GET",
-            "path": "/api/v1/reports/bandwidth",
-            "description": "Get bandwidth usage report",
-            "params": {"startTime": "", "endTime": "", "groupBy": "department"},
-            "doc_url": "https://help.zscaler.com/zia/api-reports",
-        },
-        "Get Top Users": {
-            "method": "GET",
-            "path": "/api/v1/reports/topUsers",
-            "description": "Get top users by traffic/threats",
-            "params": {"startTime": "", "endTime": "", "limit": "10", "metric": "traffic"},
-            "doc_url": "https://help.zscaler.com/zia/api-reports",
-        },
-        "Get Top Applications": {
-            "method": "GET",
-            "path": "/api/v1/reports/topApps",
-            "description": "Get top applications by usage",
-            "params": {"startTime": "", "endTime": "", "limit": "10"},
-            "doc_url": "https://help.zscaler.com/zia/api-reports",
-        },
-        "Get Top Threats": {
-            "method": "GET",
-            "path": "/api/v1/reports/topThreats",
-            "description": "Get top threats detected",
-            "params": {"startTime": "", "endTime": "", "limit": "10"},
-            "doc_url": "https://help.zscaler.com/zia/api-reports",
-        },
-    },
-    "Sandbox": {
-        "Get Sandbox Report": {
-            "method": "GET",
-            "path": "/api/v1/sandbox/report/{md5Hash}",
-            "description": "Get sandbox analysis report for a file",
-            "doc_url": "https://help.zscaler.com/zia/api-sandbox",
-        },
-        "Submit File for Analysis": {
-            "method": "POST",
-            "path": "/api/v1/sandbox/submit",
-            "description": "Submit a file for sandbox analysis",
-            "body": {"fileType": "", "force": False},
-            "doc_url": "https://help.zscaler.com/zia/api-sandbox",
-        },
-        "Get Sandbox Quota": {
-            "method": "GET",
-            "path": "/api/v1/sandbox/quota",
-            "description": "Get remaining sandbox submission quota",
-            "doc_url": "https://help.zscaler.com/zia/api-sandbox",
-        },
-    },
-}
-
-ZPA_ENDPOINTS = {
-    "Authentication": {
-        "Get Access Token": {
-            "method": "POST",
-            "path": "/signin",
-            "description": "Get OAuth access token",
-            "body": {"client_id": "", "client_secret": ""},
-        },
-    },
-    "Application Segments": {
-        "List App Segments": {
-            "method": "GET",
-            "path": "/mgmtconfig/v1/admin/customers/{customerId}/application",
-            "description": "Get all application segments",
-        },
-        "Get App Segment": {
-            "method": "GET",
-            "path": "/mgmtconfig/v1/admin/customers/{customerId}/application/{appId}",
-            "description": "Get application segment by ID",
-        },
-        "Create App Segment": {
-            "method": "POST",
-            "path": "/mgmtconfig/v1/admin/customers/{customerId}/application",
-            "description": "Create application segment",
-            "body": {
-                "name": "",
-                "domainNames": [],
-                "tcpPortRanges": [],
-                "segmentGroupId": "",
-            },
-        },
-    },
-    "Segment Groups": {
-        "List Segment Groups": {
-            "method": "GET",
-            "path": "/mgmtconfig/v1/admin/customers/{customerId}/segmentGroup",
-            "description": "Get all segment groups",
-        },
-    },
-    "Server Groups": {
-        "List Server Groups": {
-            "method": "GET",
-            "path": "/mgmtconfig/v1/admin/customers/{customerId}/serverGroup",
-            "description": "Get all server groups",
-        },
-    },
-    "Connectors": {
-        "List Connectors": {
-            "method": "GET",
-            "path": "/mgmtconfig/v1/admin/customers/{customerId}/connector",
-            "description": "Get all connectors",
-        },
-        "Get Connector": {
-            "method": "GET",
-            "path": "/mgmtconfig/v1/admin/customers/{customerId}/connector/{connectorId}",
-            "description": "Get connector by ID",
-        },
-    },
-    "Access Policies": {
-        "List Access Policies": {
-            "method": "GET",
-            "path": "/mgmtconfig/v1/admin/customers/{customerId}/policySet/rules/policyType/ACCESS_POLICY",
-            "description": "Get all access policies",
-        },
-    },
-    "SAML Attributes": {
-        "List SAML Attributes": {
-            "method": "GET",
-            "path": "/mgmtconfig/v1/admin/customers/{customerId}/samlAttribute",
-            "description": "Get all SAML attributes",
-        },
-    },
-}
-
-ZDX_ENDPOINTS = {
-    "Authentication": {
-        "Get Access Token": {
-            "method": "POST",
-            "path": "/v1/oauth/token",
-            "description": "Get OAuth access token for ZDX API",
-            "body": {"key_id": "", "key_secret": ""},
-            "doc_url": "https://help.zscaler.com/zdx/understanding-api-authentication",
-        },
-    },
-    "Administration": {
-        "Get Departments": {
-            "method": "GET",
-            "path": "/v1/administration/departments",
-            "description": "Get all departments",
-            "doc_url": "https://help.zscaler.com/zdx/administration-api",
-        },
-        "Get Locations": {
-            "method": "GET",
-            "path": "/v1/administration/locations",
-            "description": "Get all locations",
-            "doc_url": "https://help.zscaler.com/zdx/administration-api",
-        },
-        "Get Geolocations": {
-            "method": "GET",
-            "path": "/v1/administration/geolocations",
-            "description": "Get all geolocations",
-            "doc_url": "https://help.zscaler.com/zdx/administration-api",
-        },
-    },
-    "Devices": {
-        "List Devices": {
-            "method": "GET",
-            "path": "/v1/devices",
-            "description": "Get all devices with ZDX scores",
-            "params": {"since": "", "search": "", "limit": "100", "offset": "0"},
-            "doc_url": "https://help.zscaler.com/zdx/devices-api",
-        },
-        "Get Device": {
-            "method": "GET",
-            "path": "/v1/devices/{deviceId}",
-            "description": "Get device details by ID",
-            "doc_url": "https://help.zscaler.com/zdx/devices-api",
-        },
-        "Get Device Apps": {
-            "method": "GET",
-            "path": "/v1/devices/{deviceId}/apps",
-            "description": "Get applications on a specific device",
-            "doc_url": "https://help.zscaler.com/zdx/devices-api",
-        },
-        "Get Device Web Probes": {
-            "method": "GET",
-            "path": "/v1/devices/{deviceId}/web-probes",
-            "description": "Get web probe results for a device",
-            "doc_url": "https://help.zscaler.com/zdx/devices-api",
-        },
-        "Get Device Health Metrics": {
-            "method": "GET",
-            "path": "/v1/devices/{deviceId}/health-metrics",
-            "description": "Get health metrics for a device",
-            "doc_url": "https://help.zscaler.com/zdx/devices-api",
-        },
-        "Get Device Events": {
-            "method": "GET",
-            "path": "/v1/devices/{deviceId}/events",
-            "description": "Get events for a device",
-            "doc_url": "https://help.zscaler.com/zdx/devices-api",
-        },
-    },
-    "Users": {
-        "List Users": {
-            "method": "GET",
-            "path": "/v1/users",
-            "description": "Get all users with ZDX scores",
-            "params": {"since": "", "search": "", "limit": "100", "offset": "0"},
-            "doc_url": "https://help.zscaler.com/zdx/users-api",
-        },
-        "Get User": {
-            "method": "GET",
-            "path": "/v1/users/{userId}",
-            "description": "Get user details by ID",
-            "doc_url": "https://help.zscaler.com/zdx/users-api",
-        },
-    },
-    "Applications": {
-        "List Applications": {
-            "method": "GET",
-            "path": "/v1/apps",
-            "description": "Get all monitored applications",
-            "doc_url": "https://help.zscaler.com/zdx/apps-api",
-        },
-        "Get Application": {
-            "method": "GET",
-            "path": "/v1/apps/{appId}",
-            "description": "Get application details by ID",
-            "doc_url": "https://help.zscaler.com/zdx/apps-api",
-        },
-        "Get App Score": {
-            "method": "GET",
-            "path": "/v1/apps/{appId}/score",
-            "description": "Get ZDX score for an application",
-            "doc_url": "https://help.zscaler.com/zdx/apps-api",
-        },
-        "Get App Metrics": {
-            "method": "GET",
-            "path": "/v1/apps/{appId}/metrics",
-            "description": "Get performance metrics for an application",
-            "doc_url": "https://help.zscaler.com/zdx/apps-api",
-        },
-    },
-    "Alerts": {
-        "List Alerts": {
-            "method": "GET",
-            "path": "/v1/alerts",
-            "description": "Get all active alerts",
-            "params": {"since": "", "limit": "100", "offset": "0"},
-            "doc_url": "https://help.zscaler.com/zdx/alerts-api",
-        },
-        "Get Alert": {
-            "method": "GET",
-            "path": "/v1/alerts/{alertId}",
-            "description": "Get alert details by ID",
-            "doc_url": "https://help.zscaler.com/zdx/alerts-api",
-        },
-    },
-    "Web Probes": {
-        "List Web Probes": {
-            "method": "GET",
-            "path": "/v1/web-probes",
-            "description": "Get all configured web probes",
-            "doc_url": "https://help.zscaler.com/zdx/web-probes-api",
-        },
-    },
-    "Deep Traces": {
-        "Start Deep Trace": {
-            "method": "POST",
-            "path": "/v1/devices/{deviceId}/deep-traces",
-            "description": "Start a deep trace on a device",
-            "body": {"app_id": "", "duration": 300},
-            "doc_url": "https://help.zscaler.com/zdx/deep-traces-api",
-        },
-        "Get Deep Trace Status": {
-            "method": "GET",
-            "path": "/v1/devices/{deviceId}/deep-traces/{traceId}",
-            "description": "Get deep trace status",
-            "doc_url": "https://help.zscaler.com/zdx/deep-traces-api",
-        },
-    },
-}
-
-ZCC_ENDPOINTS = {
-    "Authentication": {
-        "Get Access Token": {
-            "method": "POST",
-            "path": "/oauth/token",
-            "description": "Get OAuth access token for Client Connector API",
-            "body": {"client_id": "", "client_secret": ""},
-            "doc_url": "https://help.zscaler.com/zcc/understanding-api-authentication",
-        },
-    },
-    "Devices": {
-        "List Devices": {
-            "method": "GET",
-            "path": "/v1/devices",
-            "description": "Get all registered devices",
-            "params": {"osType": "", "limit": "100", "offset": "0"},
-            "doc_url": "https://help.zscaler.com/zcc/devices-api",
-        },
-        "Get Device": {
-            "method": "GET",
-            "path": "/v1/devices/{deviceId}",
-            "description": "Get device details by ID",
-            "doc_url": "https://help.zscaler.com/zcc/devices-api",
-        },
-        "Get Device by UDID": {
-            "method": "GET",
-            "path": "/v1/devices/udid/{udid}",
-            "description": "Get device by UDID",
-            "doc_url": "https://help.zscaler.com/zcc/devices-api",
-        },
-        "Force Remove Device": {
-            "method": "POST",
-            "path": "/v1/devices/{deviceId}/force-remove",
-            "description": "Force remove a device",
-            "doc_url": "https://help.zscaler.com/zcc/devices-api",
-        },
-    },
-    "Compliance": {
-        "Get Compliance Status": {
-            "method": "GET",
-            "path": "/v1/devices/{deviceId}/compliance",
-            "description": "Get device compliance status",
-            "doc_url": "https://help.zscaler.com/zcc/compliance-api",
-        },
-        "List Non-Compliant Devices": {
-            "method": "GET",
-            "path": "/v1/compliance/non-compliant",
-            "description": "Get all non-compliant devices",
-            "params": {"limit": "100", "offset": "0"},
-            "doc_url": "https://help.zscaler.com/zcc/compliance-api",
-        },
-        "Get Compliance Summary": {
-            "method": "GET",
-            "path": "/v1/compliance/summary",
-            "description": "Get compliance summary statistics",
-            "doc_url": "https://help.zscaler.com/zcc/compliance-api",
-        },
-        "Get Posture Profiles": {
-            "method": "GET",
-            "path": "/v1/compliance/posture-profiles",
-            "description": "Get all device posture profiles",
-            "doc_url": "https://help.zscaler.com/zcc/compliance-api",
-        },
-    },
-    "Software": {
-        "Get Software Versions": {
-            "method": "GET",
-            "path": "/v1/software/versions",
-            "description": "Get available ZCC software versions",
-            "doc_url": "https://help.zscaler.com/zcc/software-api",
-        },
-        "Get Device Software": {
-            "method": "GET",
-            "path": "/v1/devices/{deviceId}/software",
-            "description": "Get software version on a device",
-            "doc_url": "https://help.zscaler.com/zcc/software-api",
-        },
-        "Trigger Software Update": {
-            "method": "POST",
-            "path": "/v1/devices/{deviceId}/software/update",
-            "description": "Trigger software update on a device",
-            "body": {"version": ""},
-            "doc_url": "https://help.zscaler.com/zcc/software-api",
-        },
-    },
-    "Enrollment": {
-        "Get Enrollment Tokens": {
-            "method": "GET",
-            "path": "/v1/enrollment/tokens",
-            "description": "Get all enrollment tokens",
-            "doc_url": "https://help.zscaler.com/zcc/enrollment-api",
-        },
-        "Create Enrollment Token": {
-            "method": "POST",
-            "path": "/v1/enrollment/tokens",
-            "description": "Create new enrollment token",
-            "body": {"name": "", "maxDevices": 100},
-            "doc_url": "https://help.zscaler.com/zcc/enrollment-api",
-        },
-        "Delete Enrollment Token": {
-            "method": "DELETE",
-            "path": "/v1/enrollment/tokens/{tokenId}",
-            "description": "Delete an enrollment token",
-            "doc_url": "https://help.zscaler.com/zcc/enrollment-api",
-        },
-    },
-    "Troubleshooting": {
-        "Get Connection Health": {
-            "method": "GET",
-            "path": "/v1/devices/{deviceId}/health",
-            "description": "Get connection health for a device",
-            "doc_url": "https://help.zscaler.com/zcc/troubleshooting-api",
-        },
-        "Get Device Logs": {
-            "method": "GET",
-            "path": "/v1/devices/{deviceId}/logs",
-            "description": "Get diagnostic logs from a device",
-            "doc_url": "https://help.zscaler.com/zcc/troubleshooting-api",
-        },
-        "Request Log Upload": {
-            "method": "POST",
-            "path": "/v1/devices/{deviceId}/logs/upload",
-            "description": "Request device to upload logs",
-            "doc_url": "https://help.zscaler.com/zcc/troubleshooting-api",
-        },
-    },
-    "App Profiles": {
-        "List App Profiles": {
-            "method": "GET",
-            "path": "/v1/profiles",
-            "description": "Get all ZCC app profiles",
-            "doc_url": "https://help.zscaler.com/zscaler-client-connector/about-zscaler-client-connector-app-profiles",
-        },
-        "Get App Profile": {
-            "method": "GET",
-            "path": "/v1/profiles/{profileId}",
-            "description": "Get app profile by ID",
-            "doc_url": "https://help.zscaler.com/zscaler-client-connector/about-zscaler-client-connector-app-profiles",
-        },
-        "Get Profile Assignments": {
-            "method": "GET",
-            "path": "/v1/profiles/{profileId}/assignments",
-            "description": "Get users/groups assigned to profile",
-            "doc_url": "https://help.zscaler.com/zscaler-client-connector/about-zscaler-client-connector-app-profiles",
-        },
-    },
-    "Enrolled Devices": {
-        "List Enrolled Devices": {
-            "method": "GET",
-            "path": "/v1/enrolled-devices",
-            "description": "Get all enrolled devices with details",
-            "params": {"page": "1", "pageSize": "100", "osType": "", "userName": ""},
-            "doc_url": "https://help.zscaler.com/zscaler-client-connector/about-enrolled-devices",
-        },
-        "Get Enrolled Device Details": {
-            "method": "GET",
-            "path": "/v1/enrolled-devices/{machineId}",
-            "description": "Get detailed info for enrolled device",
-            "doc_url": "https://help.zscaler.com/zscaler-client-connector/about-enrolled-devices",
-        },
-        "Bulk Force Remove": {
-            "method": "POST",
-            "path": "/v1/enrolled-devices/bulk-remove",
-            "description": "Force remove multiple devices",
-            "body": {"machineIds": []},
-            "doc_url": "https://help.zscaler.com/zscaler-client-connector/about-enrolled-devices",
-        },
-    },
-    "API Keys": {
-        "List API Keys": {
-            "method": "GET",
-            "path": "/v1/api-keys",
-            "description": "List all API keys",
-            "doc_url": "https://help.zscaler.com/zscaler-client-connector/about-api-key-management",
-        },
-        "Get API Key": {
-            "method": "GET",
-            "path": "/v1/api-keys/{keyId}",
-            "description": "Get API key details",
-            "doc_url": "https://help.zscaler.com/zscaler-client-connector/about-api-key-management",
-        },
-        "Create API Key": {
-            "method": "POST",
-            "path": "/v1/api-keys",
-            "description": "Create new API key",
-            "body": {"name": "", "description": "", "permissions": []},
-            "doc_url": "https://help.zscaler.com/zscaler-client-connector/about-api-key-management",
-        },
-        "Revoke API Key": {
-            "method": "DELETE",
-            "path": "/v1/api-keys/{keyId}",
-            "description": "Revoke an API key",
-            "doc_url": "https://help.zscaler.com/zscaler-client-connector/about-api-key-management",
-        },
-    },
-}
-
-# ZIdentity API Endpoints (Identity and Access Management)
-ZIDENTITY_ENDPOINTS = {
-    "Authentication": {
-        "Get OAuth Token": {
-            "method": "POST",
-            "path": "/oauth2/v1/token",
-            "description": "Get OAuth 2.0 access token",
-            "body": {"client_id": "", "client_secret": "", "grant_type": "client_credentials"},
-            "doc_url": "https://help.zscaler.com/zidentity/getting-started-zidentity-api",
-        },
-        "Revoke Token": {
-            "method": "POST",
-            "path": "/oauth2/v1/revoke",
-            "description": "Revoke an access token",
-            "body": {"token": ""},
-            "doc_url": "https://help.zscaler.com/zidentity/getting-started-zidentity-api",
-        },
-    },
-    "Users": {
-        "List Users": {
-            "method": "GET",
-            "path": "/api/v1/users",
-            "description": "List all users",
-            "params": {"page": "1", "pageSize": "100", "search": ""},
-            "doc_url": "https://help.zscaler.com/zidentity/user-management-api",
-        },
-        "Get User": {
-            "method": "GET",
-            "path": "/api/v1/users/{userId}",
-            "description": "Get user by ID",
-            "doc_url": "https://help.zscaler.com/zidentity/user-management-api",
-        },
-        "Create User": {
-            "method": "POST",
-            "path": "/api/v1/users",
-            "description": "Create a new user",
-            "body": {"userName": "", "email": "", "firstName": "", "lastName": "", "active": True},
-            "doc_url": "https://help.zscaler.com/zidentity/user-management-api",
-        },
-        "Update User": {
-            "method": "PUT",
-            "path": "/api/v1/users/{userId}",
-            "description": "Update an existing user",
-            "body": {"userName": "", "email": "", "firstName": "", "lastName": "", "active": True},
-            "doc_url": "https://help.zscaler.com/zidentity/user-management-api",
-        },
-        "Delete User": {
-            "method": "DELETE",
-            "path": "/api/v1/users/{userId}",
-            "description": "Delete a user",
-            "doc_url": "https://help.zscaler.com/zidentity/user-management-api",
-        },
-    },
-    "Groups": {
-        "List Groups": {
-            "method": "GET",
-            "path": "/api/v1/groups",
-            "description": "List all groups",
-            "params": {"page": "1", "pageSize": "100"},
-            "doc_url": "https://help.zscaler.com/zidentity/group-management-api",
-        },
-        "Get Group": {
-            "method": "GET",
-            "path": "/api/v1/groups/{groupId}",
-            "description": "Get group by ID",
-            "doc_url": "https://help.zscaler.com/zidentity/group-management-api",
-        },
-        "Create Group": {
-            "method": "POST",
-            "path": "/api/v1/groups",
-            "description": "Create a new group",
-            "body": {"displayName": "", "description": ""},
-            "doc_url": "https://help.zscaler.com/zidentity/group-management-api",
-        },
-        "Update Group": {
-            "method": "PUT",
-            "path": "/api/v1/groups/{groupId}",
-            "description": "Update a group",
-            "body": {"displayName": "", "description": ""},
-            "doc_url": "https://help.zscaler.com/zidentity/group-management-api",
-        },
-        "Delete Group": {
-            "method": "DELETE",
-            "path": "/api/v1/groups/{groupId}",
-            "description": "Delete a group",
-            "doc_url": "https://help.zscaler.com/zidentity/group-management-api",
-        },
-        "Add User to Group": {
-            "method": "POST",
-            "path": "/api/v1/groups/{groupId}/members",
-            "description": "Add user to group",
-            "body": {"userId": ""},
-            "doc_url": "https://help.zscaler.com/zidentity/group-management-api",
-        },
-        "Remove User from Group": {
-            "method": "DELETE",
-            "path": "/api/v1/groups/{groupId}/members/{userId}",
-            "description": "Remove user from group",
-            "doc_url": "https://help.zscaler.com/zidentity/group-management-api",
-        },
-    },
-    "SCIM": {
-        "List SCIM Users": {
-            "method": "GET",
-            "path": "/scim/v2/Users",
-            "description": "List users via SCIM 2.0",
-            "params": {"startIndex": "1", "count": "100", "filter": ""},
-            "doc_url": "https://help.zscaler.com/zidentity/scim-api",
-        },
-        "Get SCIM User": {
-            "method": "GET",
-            "path": "/scim/v2/Users/{userId}",
-            "description": "Get user via SCIM 2.0",
-            "doc_url": "https://help.zscaler.com/zidentity/scim-api",
-        },
-        "Create SCIM User": {
-            "method": "POST",
-            "path": "/scim/v2/Users",
-            "description": "Create user via SCIM 2.0",
-            "body": {"schemas": ["urn:ietf:params:scim:schemas:core:2.0:User"], "userName": "", "name": {"givenName": "", "familyName": ""}, "emails": [{"value": "", "primary": True}]},
-            "doc_url": "https://help.zscaler.com/zidentity/scim-api",
-        },
-        "List SCIM Groups": {
-            "method": "GET",
-            "path": "/scim/v2/Groups",
-            "description": "List groups via SCIM 2.0",
-            "params": {"startIndex": "1", "count": "100"},
-            "doc_url": "https://help.zscaler.com/zidentity/scim-api",
-        },
-    },
-    "Identity Providers": {
-        "List IdPs": {
-            "method": "GET",
-            "path": "/api/v1/idp",
-            "description": "List all identity providers",
-            "doc_url": "https://help.zscaler.com/zidentity/idp-api",
-        },
-        "Get IdP": {
-            "method": "GET",
-            "path": "/api/v1/idp/{idpId}",
-            "description": "Get identity provider by ID",
-            "doc_url": "https://help.zscaler.com/zidentity/idp-api",
-        },
-        "Get IdP Metadata": {
-            "method": "GET",
-            "path": "/api/v1/idp/{idpId}/metadata",
-            "description": "Get SAML metadata for IdP",
-            "doc_url": "https://help.zscaler.com/zidentity/idp-api",
-        },
-    },
-    "API Clients": {
-        "List API Clients": {
-            "method": "GET",
-            "path": "/api/v1/clients",
-            "description": "List all API clients",
-            "doc_url": "https://help.zscaler.com/zidentity/api-clients",
-        },
-        "Get API Client": {
-            "method": "GET",
-            "path": "/api/v1/clients/{clientId}",
-            "description": "Get API client by ID",
-            "doc_url": "https://help.zscaler.com/zidentity/api-clients",
-        },
-        "Create API Client": {
-            "method": "POST",
-            "path": "/api/v1/clients",
-            "description": "Create a new API client",
-            "body": {"name": "", "description": "", "scopes": []},
-            "doc_url": "https://help.zscaler.com/zidentity/api-clients",
-        },
-        "Rotate Client Secret": {
-            "method": "POST",
-            "path": "/api/v1/clients/{clientId}/rotate-secret",
-            "description": "Rotate API client secret",
-            "doc_url": "https://help.zscaler.com/zidentity/api-clients",
-        },
-    },
-    "Audit Logs": {
-        "Get Audit Logs": {
-            "method": "GET",
-            "path": "/api/v1/audit/logs",
-            "description": "Get audit logs",
-            "params": {"startTime": "", "endTime": "", "page": "1", "pageSize": "100"},
-            "doc_url": "https://help.zscaler.com/zidentity/audit-api",
-        },
-    },
-}
-
-# ZTW API Endpoints (Zero Trust Workloads / Cloud Branch Connector)
-ZTW_ENDPOINTS = {
-    "Authentication": {
-        "Get OAuth Token": {
-            "method": "POST",
-            "path": "/oauth/token",
-            "description": "Get OAuth access token for ZTW API",
-            "body": {"client_id": "", "client_secret": "", "grant_type": "client_credentials"},
-            "doc_url": "https://help.zscaler.com/cloud-branch-connector/getting-started-api",
-        },
-    },
-    "Branch Connectors": {
-        "List Branch Connectors": {
-            "method": "GET",
-            "path": "/api/v1/branch-connectors",
-            "description": "List all branch connectors",
-            "params": {"page": "1", "pageSize": "100"},
-            "doc_url": "https://help.zscaler.com/cloud-branch-connector/branch-connector-api",
-        },
-        "Get Branch Connector": {
-            "method": "GET",
-            "path": "/api/v1/branch-connectors/{connectorId}",
-            "description": "Get branch connector details",
-            "doc_url": "https://help.zscaler.com/cloud-branch-connector/branch-connector-api",
-        },
-        "Create Branch Connector": {
-            "method": "POST",
-            "path": "/api/v1/branch-connectors",
-            "description": "Create a new branch connector",
-            "body": {"name": "", "description": "", "locationId": ""},
-            "doc_url": "https://help.zscaler.com/cloud-branch-connector/branch-connector-api",
-        },
-        "Update Branch Connector": {
-            "method": "PUT",
-            "path": "/api/v1/branch-connectors/{connectorId}",
-            "description": "Update branch connector",
-            "body": {"name": "", "description": ""},
-            "doc_url": "https://help.zscaler.com/cloud-branch-connector/branch-connector-api",
-        },
-        "Delete Branch Connector": {
-            "method": "DELETE",
-            "path": "/api/v1/branch-connectors/{connectorId}",
-            "description": "Delete branch connector",
-            "doc_url": "https://help.zscaler.com/cloud-branch-connector/branch-connector-api",
-        },
-    },
-    "Connector Groups": {
-        "List Connector Groups": {
-            "method": "GET",
-            "path": "/api/v1/connector-groups",
-            "description": "List all connector groups",
-            "doc_url": "https://help.zscaler.com/cloud-branch-connector/connector-group-api",
-        },
-        "Get Connector Group": {
-            "method": "GET",
-            "path": "/api/v1/connector-groups/{groupId}",
-            "description": "Get connector group details",
-            "doc_url": "https://help.zscaler.com/cloud-branch-connector/connector-group-api",
-        },
-        "Create Connector Group": {
-            "method": "POST",
-            "path": "/api/v1/connector-groups",
-            "description": "Create a connector group",
-            "body": {"name": "", "description": "", "enabled": True},
-            "doc_url": "https://help.zscaler.com/cloud-branch-connector/connector-group-api",
-        },
-    },
-    "Locations": {
-        "List Locations": {
-            "method": "GET",
-            "path": "/api/v1/locations",
-            "description": "List all locations",
-            "doc_url": "https://help.zscaler.com/cloud-branch-connector/location-api",
-        },
-        "Get Location": {
-            "method": "GET",
-            "path": "/api/v1/locations/{locationId}",
-            "description": "Get location details",
-            "doc_url": "https://help.zscaler.com/cloud-branch-connector/location-api",
-        },
-        "Create Location": {
-            "method": "POST",
-            "path": "/api/v1/locations",
-            "description": "Create a new location",
-            "body": {"name": "", "address": "", "latitude": 0, "longitude": 0},
-            "doc_url": "https://help.zscaler.com/cloud-branch-connector/location-api",
-        },
-    },
-    "Service Edges": {
-        "List Service Edges": {
-            "method": "GET",
-            "path": "/api/v1/service-edges",
-            "description": "List all service edges",
-            "doc_url": "https://help.zscaler.com/cloud-branch-connector/service-edge-api",
-        },
-        "Get Service Edge": {
-            "method": "GET",
-            "path": "/api/v1/service-edges/{edgeId}",
-            "description": "Get service edge details",
-            "doc_url": "https://help.zscaler.com/cloud-branch-connector/service-edge-api",
-        },
-        "Get Service Edge Health": {
-            "method": "GET",
-            "path": "/api/v1/service-edges/{edgeId}/health",
-            "description": "Get service edge health status",
-            "doc_url": "https://help.zscaler.com/cloud-branch-connector/service-edge-api",
-        },
-    },
-    "Traffic Forwarding": {
-        "List Forwarding Rules": {
-            "method": "GET",
-            "path": "/api/v1/forwarding-rules",
-            "description": "List traffic forwarding rules",
-            "doc_url": "https://help.zscaler.com/cloud-branch-connector/forwarding-api",
-        },
-        "Get Forwarding Rule": {
-            "method": "GET",
-            "path": "/api/v1/forwarding-rules/{ruleId}",
-            "description": "Get forwarding rule details",
-            "doc_url": "https://help.zscaler.com/cloud-branch-connector/forwarding-api",
-        },
-        "Create Forwarding Rule": {
-            "method": "POST",
-            "path": "/api/v1/forwarding-rules",
-            "description": "Create a forwarding rule",
-            "body": {"name": "", "order": 1, "action": "FORWARD", "conditions": []},
-            "doc_url": "https://help.zscaler.com/cloud-branch-connector/forwarding-api",
-        },
-    },
-}
-
-# ZWA API Endpoints (Workflow Automation)
-ZWA_ENDPOINTS = {
-    "Authentication": {
-        "Get OAuth Token": {
-            "method": "POST",
-            "path": "/oauth/token",
-            "description": "Get OAuth access token for Workflow Automation",
-            "body": {"client_id": "", "client_secret": "", "grant_type": "client_credentials"},
-            "doc_url": "https://help.zscaler.com/workflow-automation/getting-started-api",
-        },
-    },
-    "Workflows": {
-        "List Workflows": {
-            "method": "GET",
-            "path": "/api/v1/workflows",
-            "description": "List all workflows",
-            "params": {"page": "1", "pageSize": "100", "status": ""},
-            "doc_url": "https://help.zscaler.com/workflow-automation/workflow-api",
-        },
-        "Get Workflow": {
-            "method": "GET",
-            "path": "/api/v1/workflows/{workflowId}",
-            "description": "Get workflow details",
-            "doc_url": "https://help.zscaler.com/workflow-automation/workflow-api",
-        },
-        "Create Workflow": {
-            "method": "POST",
-            "path": "/api/v1/workflows",
-            "description": "Create a new workflow",
-            "body": {"name": "", "description": "", "trigger": {}, "actions": []},
-            "doc_url": "https://help.zscaler.com/workflow-automation/workflow-api",
-        },
-        "Update Workflow": {
-            "method": "PUT",
-            "path": "/api/v1/workflows/{workflowId}",
-            "description": "Update a workflow",
-            "body": {"name": "", "description": "", "enabled": True},
-            "doc_url": "https://help.zscaler.com/workflow-automation/workflow-api",
-        },
-        "Delete Workflow": {
-            "method": "DELETE",
-            "path": "/api/v1/workflows/{workflowId}",
-            "description": "Delete a workflow",
-            "doc_url": "https://help.zscaler.com/workflow-automation/workflow-api",
-        },
-        "Enable Workflow": {
-            "method": "POST",
-            "path": "/api/v1/workflows/{workflowId}/enable",
-            "description": "Enable a workflow",
-            "doc_url": "https://help.zscaler.com/workflow-automation/workflow-api",
-        },
-        "Disable Workflow": {
-            "method": "POST",
-            "path": "/api/v1/workflows/{workflowId}/disable",
-            "description": "Disable a workflow",
-            "doc_url": "https://help.zscaler.com/workflow-automation/workflow-api",
-        },
-        "Execute Workflow": {
-            "method": "POST",
-            "path": "/api/v1/workflows/{workflowId}/execute",
-            "description": "Manually execute a workflow",
-            "body": {"parameters": {}},
-            "doc_url": "https://help.zscaler.com/workflow-automation/workflow-api",
-        },
-    },
-    "Executions": {
-        "List Executions": {
-            "method": "GET",
-            "path": "/api/v1/executions",
-            "description": "List workflow executions",
-            "params": {"workflowId": "", "status": "", "startTime": "", "endTime": ""},
-            "doc_url": "https://help.zscaler.com/workflow-automation/execution-api",
-        },
-        "Get Execution": {
-            "method": "GET",
-            "path": "/api/v1/executions/{executionId}",
-            "description": "Get execution details",
-            "doc_url": "https://help.zscaler.com/workflow-automation/execution-api",
-        },
-        "Get Execution Logs": {
-            "method": "GET",
-            "path": "/api/v1/executions/{executionId}/logs",
-            "description": "Get execution logs",
-            "doc_url": "https://help.zscaler.com/workflow-automation/execution-api",
-        },
-        "Cancel Execution": {
-            "method": "POST",
-            "path": "/api/v1/executions/{executionId}/cancel",
-            "description": "Cancel a running execution",
-            "doc_url": "https://help.zscaler.com/workflow-automation/execution-api",
-        },
-    },
-    "Triggers": {
-        "List Trigger Types": {
-            "method": "GET",
-            "path": "/api/v1/triggers/types",
-            "description": "List available trigger types",
-            "doc_url": "https://help.zscaler.com/workflow-automation/trigger-api",
-        },
-        "List Webhooks": {
-            "method": "GET",
-            "path": "/api/v1/webhooks",
-            "description": "List webhook triggers",
-            "doc_url": "https://help.zscaler.com/workflow-automation/trigger-api",
-        },
-        "Create Webhook": {
-            "method": "POST",
-            "path": "/api/v1/webhooks",
-            "description": "Create a webhook trigger",
-            "body": {"name": "", "workflowId": ""},
-            "doc_url": "https://help.zscaler.com/workflow-automation/trigger-api",
-        },
-    },
-    "Actions": {
-        "List Action Types": {
-            "method": "GET",
-            "path": "/api/v1/actions/types",
-            "description": "List available action types",
-            "doc_url": "https://help.zscaler.com/workflow-automation/action-api",
-        },
-        "List Integrations": {
-            "method": "GET",
-            "path": "/api/v1/integrations",
-            "description": "List available integrations",
-            "doc_url": "https://help.zscaler.com/workflow-automation/integration-api",
-        },
-    },
-    "Templates": {
-        "List Templates": {
-            "method": "GET",
-            "path": "/api/v1/templates",
-            "description": "List workflow templates",
-            "doc_url": "https://help.zscaler.com/workflow-automation/template-api",
-        },
-        "Get Template": {
-            "method": "GET",
-            "path": "/api/v1/templates/{templateId}",
-            "description": "Get template details",
-            "doc_url": "https://help.zscaler.com/workflow-automation/template-api",
-        },
-        "Create from Template": {
-            "method": "POST",
-            "path": "/api/v1/templates/{templateId}/instantiate",
-            "description": "Create workflow from template",
-            "body": {"name": "", "parameters": {}},
-            "doc_url": "https://help.zscaler.com/workflow-automation/template-api",
-        },
-    },
-}
-
-# EASM API Endpoints (External Attack Surface Management)
-EASM_ENDPOINTS = {
-    "Authentication": {
-        "Get OAuth Token": {
-            "method": "POST",
-            "path": "/oauth/token",
-            "description": "Get OAuth access token for EASM API",
-            "body": {"client_id": "", "client_secret": "", "grant_type": "client_credentials"},
-            "doc_url": "https://help.zscaler.com/easm/getting-started-api",
-        },
-    },
-    "Assets": {
-        "List Assets": {
-            "method": "GET",
-            "path": "/api/v1/assets",
-            "description": "List all discovered assets",
-            "params": {"page": "1", "pageSize": "100", "type": "", "riskLevel": ""},
-            "doc_url": "https://help.zscaler.com/easm/assets-api",
-        },
-        "Get Asset": {
-            "method": "GET",
-            "path": "/api/v1/assets/{assetId}",
-            "description": "Get asset details",
-            "doc_url": "https://help.zscaler.com/easm/assets-api",
-        },
-        "Get Asset History": {
-            "method": "GET",
-            "path": "/api/v1/assets/{assetId}/history",
-            "description": "Get asset change history",
-            "doc_url": "https://help.zscaler.com/easm/assets-api",
-        },
-        "Update Asset Tags": {
-            "method": "PUT",
-            "path": "/api/v1/assets/{assetId}/tags",
-            "description": "Update asset tags",
-            "body": {"tags": []},
-            "doc_url": "https://help.zscaler.com/easm/assets-api",
-        },
-    },
-    "Domains": {
-        "List Domains": {
-            "method": "GET",
-            "path": "/api/v1/domains",
-            "description": "List all monitored domains",
-            "params": {"page": "1", "pageSize": "100"},
-            "doc_url": "https://help.zscaler.com/easm/domains-api",
-        },
-        "Get Domain": {
-            "method": "GET",
-            "path": "/api/v1/domains/{domainId}",
-            "description": "Get domain details",
-            "doc_url": "https://help.zscaler.com/easm/domains-api",
-        },
-        "Add Domain": {
-            "method": "POST",
-            "path": "/api/v1/domains",
-            "description": "Add a domain to monitor",
-            "body": {"domain": "", "autoDiscover": True},
-            "doc_url": "https://help.zscaler.com/easm/domains-api",
-        },
-        "Remove Domain": {
-            "method": "DELETE",
-            "path": "/api/v1/domains/{domainId}",
-            "description": "Remove a monitored domain",
-            "doc_url": "https://help.zscaler.com/easm/domains-api",
-        },
-        "Get Subdomains": {
-            "method": "GET",
-            "path": "/api/v1/domains/{domainId}/subdomains",
-            "description": "Get discovered subdomains",
-            "doc_url": "https://help.zscaler.com/easm/domains-api",
-        },
-    },
-    "IP Ranges": {
-        "List IP Ranges": {
-            "method": "GET",
-            "path": "/api/v1/ip-ranges",
-            "description": "List monitored IP ranges",
-            "doc_url": "https://help.zscaler.com/easm/ip-api",
-        },
-        "Get IP Range": {
-            "method": "GET",
-            "path": "/api/v1/ip-ranges/{rangeId}",
-            "description": "Get IP range details",
-            "doc_url": "https://help.zscaler.com/easm/ip-api",
-        },
-        "Add IP Range": {
-            "method": "POST",
-            "path": "/api/v1/ip-ranges",
-            "description": "Add an IP range to monitor",
-            "body": {"cidr": "", "description": ""},
-            "doc_url": "https://help.zscaler.com/easm/ip-api",
-        },
-        "Get IPs in Range": {
-            "method": "GET",
-            "path": "/api/v1/ip-ranges/{rangeId}/ips",
-            "description": "Get discovered IPs in range",
-            "doc_url": "https://help.zscaler.com/easm/ip-api",
-        },
-    },
-    "Vulnerabilities": {
-        "List Vulnerabilities": {
-            "method": "GET",
-            "path": "/api/v1/vulnerabilities",
-            "description": "List all discovered vulnerabilities",
-            "params": {"severity": "", "status": "", "page": "1", "pageSize": "100"},
-            "doc_url": "https://help.zscaler.com/easm/vulnerabilities-api",
-        },
-        "Get Vulnerability": {
-            "method": "GET",
-            "path": "/api/v1/vulnerabilities/{vulnId}",
-            "description": "Get vulnerability details",
-            "doc_url": "https://help.zscaler.com/easm/vulnerabilities-api",
-        },
-        "Update Vulnerability Status": {
-            "method": "PUT",
-            "path": "/api/v1/vulnerabilities/{vulnId}/status",
-            "description": "Update vulnerability status",
-            "body": {"status": "ACKNOWLEDGED", "notes": ""},
-            "doc_url": "https://help.zscaler.com/easm/vulnerabilities-api",
-        },
-        "Get Affected Assets": {
-            "method": "GET",
-            "path": "/api/v1/vulnerabilities/{vulnId}/assets",
-            "description": "Get assets affected by vulnerability",
-            "doc_url": "https://help.zscaler.com/easm/vulnerabilities-api",
-        },
-    },
-    "Risks": {
-        "Get Risk Summary": {
-            "method": "GET",
-            "path": "/api/v1/risks/summary",
-            "description": "Get overall risk summary",
-            "doc_url": "https://help.zscaler.com/easm/risks-api",
-        },
-        "Get Risk Trends": {
-            "method": "GET",
-            "path": "/api/v1/risks/trends",
-            "description": "Get risk trends over time",
-            "params": {"startDate": "", "endDate": ""},
-            "doc_url": "https://help.zscaler.com/easm/risks-api",
-        },
-        "List Risk Factors": {
-            "method": "GET",
-            "path": "/api/v1/risks/factors",
-            "description": "List contributing risk factors",
-            "doc_url": "https://help.zscaler.com/easm/risks-api",
-        },
-    },
-    "Certificates": {
-        "List Certificates": {
-            "method": "GET",
-            "path": "/api/v1/certificates",
-            "description": "List discovered SSL/TLS certificates",
-            "params": {"status": "", "expiringWithin": ""},
-            "doc_url": "https://help.zscaler.com/easm/certificates-api",
-        },
-        "Get Certificate": {
-            "method": "GET",
-            "path": "/api/v1/certificates/{certId}",
-            "description": "Get certificate details",
-            "doc_url": "https://help.zscaler.com/easm/certificates-api",
-        },
-        "Get Expiring Certificates": {
-            "method": "GET",
-            "path": "/api/v1/certificates/expiring",
-            "description": "Get certificates expiring soon",
-            "params": {"days": "30"},
-            "doc_url": "https://help.zscaler.com/easm/certificates-api",
-        },
-    },
-    "Scans": {
-        "List Scans": {
-            "method": "GET",
-            "path": "/api/v1/scans",
-            "description": "List all scans",
-            "doc_url": "https://help.zscaler.com/easm/scans-api",
-        },
-        "Get Scan": {
-            "method": "GET",
-            "path": "/api/v1/scans/{scanId}",
-            "description": "Get scan details",
-            "doc_url": "https://help.zscaler.com/easm/scans-api",
-        },
-        "Trigger Scan": {
-            "method": "POST",
-            "path": "/api/v1/scans",
-            "description": "Trigger a new scan",
-            "body": {"type": "FULL", "targets": []},
-            "doc_url": "https://help.zscaler.com/easm/scans-api",
-        },
-        "Get Scan Results": {
-            "method": "GET",
-            "path": "/api/v1/scans/{scanId}/results",
-            "description": "Get scan results",
-            "doc_url": "https://help.zscaler.com/easm/scans-api",
-        },
-    },
-    "Reports": {
-        "List Reports": {
-            "method": "GET",
-            "path": "/api/v1/reports",
-            "description": "List generated reports",
-            "doc_url": "https://help.zscaler.com/easm/reports-api",
-        },
-        "Generate Report": {
-            "method": "POST",
-            "path": "/api/v1/reports",
-            "description": "Generate a new report",
-            "body": {"type": "EXECUTIVE", "format": "PDF"},
-            "doc_url": "https://help.zscaler.com/easm/reports-api",
-        },
-        "Download Report": {
-            "method": "GET",
-            "path": "/api/v1/reports/{reportId}/download",
-            "description": "Download a report",
-            "doc_url": "https://help.zscaler.com/easm/reports-api",
-        },
-    },
-}
-
-# OneAPI Unified Endpoints (v3 framework via ZIdentity OAuth2)
-# Base URL: https://api.zsapi.net (production) or https://api.{cloud}.zsapi.net
-# Auth URL: https://{vanity_domain}.zslogin.net/oauth2/v1/token
-ONEAPI_ENDPOINTS = {
-    "Authentication": {
-        "Get OAuth Token": {
-            "method": "POST",
-            "path": "/oauth2/v1/token",
-            "description": "Get OAuth 2.0 access token via ZIdentity (uses vanity domain auth URL)",
-            "body": {"client_id": "", "client_secret": "", "grant_type": "client_credentials", "audience": "https://api.zscaler.com"},
-            "doc_url": "https://help.zscaler.com/oneapi/understanding-oneapi",
-            "auth_endpoint": True,
-        },
-    },
-    "ZIA Endpoints": {
-        "List URL Categories": {
-            "method": "GET",
-            "path": "/zia/api/v1/urlCategories",
-            "description": "List all URL categories",
-        },
-        "Get URL Category": {
-            "method": "GET",
-            "path": "/zia/api/v1/urlCategories/{id}",
-            "description": "Get URL category by ID",
-        },
-        "List Firewall Rules": {
-            "method": "GET",
-            "path": "/zia/api/v1/webApplicationRules",
-            "description": "List firewall filtering rules",
-        },
-        "List DLP Dictionaries": {
-            "method": "GET",
-            "path": "/zia/api/v1/dlpDictionaries",
-            "description": "List DLP dictionaries",
-        },
-        "List URL Filtering Rules": {
-            "method": "GET",
-            "path": "/zia/api/v1/urlFilteringRules",
-            "description": "List URL filtering rules",
-        },
-        "List Locations": {
-            "method": "GET",
-            "path": "/zia/api/v1/locations",
-            "description": "List all locations",
-        },
-        "List Users": {
-            "method": "GET",
-            "path": "/zia/api/v1/users",
-            "description": "List all users",
-            "params": {"page": "1", "pageSize": "100"},
-        },
-        "Activate Changes": {
-            "method": "POST",
-            "path": "/zia/api/v1/status/activate",
-            "description": "Activate configuration changes",
-        },
-    },
-    "ZPA Endpoints": {
-        "List Application Segments": {
-            "method": "GET",
-            "path": "/zpa/mgmtconfig/v1/admin/customers/{customerId}/application",
-            "description": "List all application segments",
-        },
-        "List Server Groups": {
-            "method": "GET",
-            "path": "/zpa/mgmtconfig/v1/admin/customers/{customerId}/serverGroup",
-            "description": "List all server groups",
-        },
-        "List Connectors": {
-            "method": "GET",
-            "path": "/zpa/mgmtconfig/v1/admin/customers/{customerId}/connector",
-            "description": "List all app connectors",
-        },
-        "List Connector Groups": {
-            "method": "GET",
-            "path": "/zpa/mgmtconfig/v1/admin/customers/{customerId}/appConnectorGroup",
-            "description": "List all connector groups",
-        },
-        "List Segment Groups": {
-            "method": "GET",
-            "path": "/zpa/mgmtconfig/v1/admin/customers/{customerId}/segmentGroup",
-            "description": "List all segment groups",
-        },
-        "List Access Policies": {
-            "method": "GET",
-            "path": "/zpa/mgmtconfig/v1/admin/customers/{customerId}/policySet/rules/policyType/ACCESS_POLICY",
-            "description": "List access policy rules",
-        },
-    },
-    "ZCC Endpoints": {
-        "List Devices": {
-            "method": "GET",
-            "path": "/zcc/papi/public/v1/getDevices",
-            "description": "Get all enrolled devices",
-            "params": {"page": "1", "pageSize": "100"},
-        },
-        "Get Device by ID": {
-            "method": "GET",
-            "path": "/zcc/papi/public/v1/getDevices/{deviceId}",
-            "description": "Get device by ID",
-        },
-        "Force Remove Device": {
-            "method": "POST",
-            "path": "/zcc/papi/public/v1/removeDevices",
-            "description": "Force remove a device",
-            "body": {"clientConnectorVersion": [], "deviceType": 0, "osType": 0, "udids": ""},
-        },
-    },
-    "ZIdentity Admin Endpoints": {
-        "List Users": {
-            "method": "GET",
-            "path": "/admin/api/v1/users",
-            "description": "List all ZIdentity users",
-            "params": {"page": "1", "pageSize": "100"},
-            "use_zidentity_base": True,
-        },
-        "List Groups": {
-            "method": "GET",
-            "path": "/admin/api/v1/groups",
-            "description": "List all ZIdentity groups",
-            "params": {"page": "1", "pageSize": "100"},
-            "use_zidentity_base": True,
-        },
-        "List API Clients": {
-            "method": "GET",
-            "path": "/admin/api/v1/apiClients",
-            "description": "List all API clients",
-            "use_zidentity_base": True,
-        },
-    },
-}
+# Product menus and OneAPI share the published catalog. Authentication is
+# prepared by _authenticate_api; no speculative endpoint fallback is exposed.
+ONEAPI_ENDPOINTS = {}
 
 
 def _resource_path(relative_path: str) -> Path:
@@ -3114,6 +1606,9 @@ def _automation_entry_details(entry: Dict[str, Any]) -> Dict[str, Any]:
         "response_codes": entry.get("response_codes", []),
         "request_content_type": entry.get("request_content_type", ""),
         "documentation_updated_at": entry.get("documentation_updated_at", ""),
+        "documentation_source": entry.get("documentation_source", ""),
+        "request_body_required": entry.get("request_body_required", False),
+        "deprecated": entry.get("deprecated", False),
         "pagination": entry.get("pagination"),
     }
     if "request_body" in entry:
@@ -3144,69 +1639,108 @@ def _load_automation_hub_endpoints() -> Dict[str, Dict[str, Dict[str, Any]]]:
     return endpoints
 
 
-# Automation Hub is the source of truth. The small built-in dictionary above is
-# retained as a safe fallback for damaged or incomplete installations.
+# Automation Hub supplies every browsable operation. A missing catalog exposes
+# an empty view rather than speculative fallback requests.
 AUTOMATION_HUB_CATALOG = _load_automation_hub_catalog()
+AUTOMATION_HUB_BY_DOCUMENT = {entry["doc_url"]: entry for entry in AUTOMATION_HUB_CATALOG}
 ZINSIGHTS_GRAPHQL_CATALOG = _load_graphql_catalog()
 ONEAPI_ENDPOINTS = _load_automation_hub_endpoints()
 
+
+def _product_catalog_endpoints(product: str, legacy_prefix: str = "") -> dict:
+    """Use published contracts in product views, with explicit legacy rebasing."""
+    groups = {}
+    for entry in AUTOMATION_HUB_CATALOG:
+        if entry.get("product") != product:
+            continue
+        details = _automation_entry_details(entry)
+        path = details["path"]
+        if legacy_prefix and path.startswith(legacy_prefix + "/"):
+            details.pop("absolute_url")
+            details["path"] = path[len(legacy_prefix):]
+        group = groups.setdefault(entry.get("category", "Other"), {})
+        name = entry["name"]
+        duplicate = 2
+        while name in group:
+            name = f"{entry['name']} ({entry['method']} #{duplicate})"
+            duplicate += 1
+        group[name] = details
+    return groups
+
+
+ZIA_ENDPOINTS = _product_catalog_endpoints("zia", "/zia")
+ZPA_ENDPOINTS = _product_catalog_endpoints("zpa", "/zpa")
+ZDX_ENDPOINTS = _product_catalog_endpoints("zdx", "/zdx")
+ZCC_ENDPOINTS = _product_catalog_endpoints("zcc", "/zcc")
+# These product views retain their published OneAPI URLs and select OneAPI
+# authentication when an operation is opened. Legacy paths are not inferred.
+ZIDENTITY_ENDPOINTS = _product_catalog_endpoints("zid")
+ZTW_ENDPOINTS = _product_catalog_endpoints("zcloudconnector")
+EASM_ENDPOINTS = _product_catalog_endpoints("easm")
+ZWA_ENDPOINTS = {}  # No Workflow Automation REST contracts in Automation Hub.
+
+
+def _load_operation_presets() -> list:
+    """Resolve curated everyday tasks against exact published operations."""
+    try:
+        definitions = json.loads(_resource_path("data/zscaler_operation_presets.json").read_text(encoding="utf-8"))
+        catalog = {(entry["method"], entry["url"]): entry for entry in AUTOMATION_HUB_CATALOG}
+        resolved = []
+        for definition in definitions:
+            entry = catalog.get((definition["method"], definition["url"]))
+            if entry is not None:
+                resolved.append({**definition, "entry": entry})
+        return resolved[:50]
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        print(f"Unable to load operation presets: {error}", file=sys.stderr)
+        return []
+
+
+def _preset_body_template(preset: dict) -> dict:
+    """Keep required and curated fields, leaving user-specific values empty."""
+    schema = preset["entry"].get("request_schema", {})
+    properties = schema.get("properties", {})
+    def empty_value(definition):
+        if not isinstance(definition, dict):
+            return None
+        if "default" in definition:
+            return definition["default"]
+        if definition.get("type") == "object":
+            return {name: empty_value(definition.get("properties", {}).get(name, {})) for name in definition.get("required", [])}
+        return {"array": [], "string": "", "integer": 0, "number": 0, "boolean": False}.get(definition.get("type"))
+    fields = set(schema.get("required", [])) | set(preset.get("body_fields", []))
+    return {name: empty_value(definition) for name, definition in properties.items() if name in fields}
+
+
+OPERATION_PRESETS = _load_operation_presets()
+
+
+class EndpointItemData:
+    """Keep one Python contract reference instead of a nested QVariant copy."""
+    def __init__(self, details: dict):
+        self.details = details
+
+
+def _endpoint_item_details(item) -> dict:
+    value = item.data(0, Qt.ItemDataRole.UserRole)
+    return value.details if isinstance(value, EndpointItemData) else value if isinstance(value, dict) else {}
+
 # API Documentation URLs
 API_DOCS = {
-    "ZIA": {
-        "base": "https://help.zscaler.com/zia/api",
-        "getting_started": "https://help.zscaler.com/zia/getting-started-zia-api",
-        "authentication": "https://help.zscaler.com/zia/api-authentication",
-        "rate_limits": "https://help.zscaler.com/zia/rate-limiting",
-    },
-    "ZPA": {
-        "base": "https://help.zscaler.com/zpa/api-reference",
-        "getting_started": "https://help.zscaler.com/zpa/zpa-api-getting-started",
-        "authentication": "https://help.zscaler.com/zpa/about-zpa-api-authentication",
-        "rate_limits": "https://help.zscaler.com/zpa/api-rate-limiting",
-    },
-    "ZDX": {
-        "base": "https://help.zscaler.com/zdx/api-reference",
-        "getting_started": "https://help.zscaler.com/zdx/getting-started-zdx-api",
-        "authentication": "https://help.zscaler.com/zdx/understanding-api-authentication",
-        "rate_limits": "https://help.zscaler.com/zdx/api-rate-limiting",
-    },
-    "ZCC": {
-        "base": "https://help.zscaler.com/zcc/api-reference",
-        "getting_started": "https://help.zscaler.com/zcc/getting-started-zcc-api",
-        "authentication": "https://help.zscaler.com/zcc/understanding-api-authentication",
-        "rate_limits": "https://help.zscaler.com/zcc/api-rate-limiting",
-    },
-    "ZIdentity": {
-        "base": "https://help.zscaler.com/zidentity/api-reference",
-        "getting_started": "https://help.zscaler.com/zidentity/getting-started-zidentity-api",
-        "authentication": "https://help.zscaler.com/zidentity/api-authentication",
-        "rate_limits": "https://help.zscaler.com/zidentity/api-rate-limiting",
-    },
-    "ZTW": {
-        "base": "https://help.zscaler.com/cloud-branch-connector/api-reference",
-        "getting_started": "https://help.zscaler.com/cloud-branch-connector/getting-started-api",
-        "authentication": "https://help.zscaler.com/cloud-branch-connector/api-authentication",
-        "rate_limits": "https://help.zscaler.com/cloud-branch-connector/api-rate-limiting",
-    },
-    "ZWA": {
-        "base": "https://help.zscaler.com/workflow-automation/api-reference",
-        "getting_started": "https://help.zscaler.com/workflow-automation/getting-started-api",
-        "authentication": "https://help.zscaler.com/workflow-automation/api-authentication",
-        "rate_limits": "https://help.zscaler.com/workflow-automation/api-rate-limiting",
-    },
-    "EASM": {
-        "base": "https://help.zscaler.com/easm/api-reference",
-        "getting_started": "https://help.zscaler.com/easm/getting-started-api",
-        "authentication": "https://help.zscaler.com/easm/api-authentication",
-        "rate_limits": "https://help.zscaler.com/easm/api-rate-limiting",
-    },
-    "OneAPI": {
-        "base": "https://automate.zscaler.com/docs/api-reference-and-guides/guides/UnderstandingOneAPI",
+    name: {
+        "base": f"https://automate.zscaler.com/docs/docs/api-reference-and-guides/api-reference/{product}",
         "getting_started": "https://automate.zscaler.com/docs/getting-started/getting-started",
-        "authentication": "https://automate.zscaler.com/docs/getting-started/getting-started",
-        "rate_limits": "https://automate.zscaler.com/docs/api-reference-and-guides/guides/rate-limiting/",
-    },
+        "authentication": "https://automate.zscaler.com/docs/api-reference-and-guides/guides/UnderstandingOneAPI",
+        "rate_limits": f"https://automate.zscaler.com/docs/api-reference-and-guides/guides/rate-limiting/{rate_page}",
+    }
+    for name, product, rate_page in (
+        ("ZIA", "zia", "zia"), ("ZPA", "zpa", "zpa"), ("ZDX", "zdx", "zdx"),
+        ("ZCC", "zcc", "client-connector"), ("ZIdentity", "zid", ""),
+        ("ZTW", "zcloudconnector", "cloud-branch-connector"), ("EASM", "easm", "easm-api-rate-limits"),
+        ("OneAPI", "", ""),
+    )
 }
+API_DOCS["OneAPI"]["base"] = API_DOCS["OneAPI"]["authentication"]
 
 
 class JsonHighlighter(QSyntaxHighlighter):
@@ -3494,7 +2028,7 @@ class ApiWorker(QThread):
             except (ImportError, Exception):
                 ssl_context = ssl.create_default_context()
         
-        opener = build_network_opener(settings, ssl_context)
+        opener = build_network_opener(settings, ssl_context, allow_redirects=False)
 
         try:
             with opener.open(request, timeout=timeout) as response:
@@ -3650,7 +2184,7 @@ class PaginatedApiWorker(ApiWorker):
                 current_page = nested_response_value(business, "page")
                 if total_pages is not None:
                     try:
-                        if int(current_page if current_page is not None else position) >= int(total_pages):
+                        if int(current_page if current_page is not None else position) - int(self.pagination.get("start", 1)) + 1 >= int(total_pages):
                             more_available = False
                             break
                     except (TypeError, ValueError):
@@ -4090,7 +2624,7 @@ class WelcomeDialog(QDialog):
             "<tr><td><b>💻 ZCC</b></td><td>Client Connector – Device management and compliance</td></tr>"
             "<tr><td><b>🔑 ZIdentity</b></td><td>Identity & Access Management – Users, groups, SCIM, IdPs</td></tr>"
             "<tr><td><b>🌿 ZTW</b></td><td>Zero Trust Workloads – Branch connectors, service edges</td></tr>"
-            "<tr><td><b>⚡ ZWA</b></td><td>Workflow Automation – Automated policies and triggers</td></tr>"
+            "<tr><td><b>OneAPI</b></td><td>All published products, including AI Security, AI Guard, and Cellular</td></tr>"
             "<tr><td><b>🔍 EASM</b></td><td>External Attack Surface Management – Asset discovery, vulnerabilities</td></tr>"
             "</table>"
         ))
@@ -4104,7 +2638,7 @@ class WelcomeDialog(QDialog):
         start_label = QLabel(self.tr(
             "<ol>"
             "<li><b>Configure Credentials</b> – Go to <i>File → Settings</i> and enter your API credentials</li>"
-            "<li><b>Select API</b> – Choose from ZIA, ZPA, ZDX, ZCC, ZIdentity, ZTW, ZWA, or EASM</li>"
+            "<li><b>Select API</b> – Choose OneAPI, or a supported legacy ZIA, ZPA, ZDX, or ZCC connection</li>"
             "<li><b>Browse Endpoints</b> – Click on an endpoint in the tree to load it</li>"
             "<li><b>Send Request</b> – Modify parameters if needed, then click Send</li>"
             "<li><b>View Response</b> – JSON response will appear with syntax highlighting</li>"
@@ -4930,6 +3464,8 @@ class SettingsDialog(QDialog):
         
         # ZWA Settings (Right) - Compact 2-row layout
         zwa_group = QGroupBox(self.tr("ZWA (Workflow Automation)"))
+        zwa_group.setEnabled(False)
+        zwa_group.setToolTip(self.tr("No published Workflow Automation REST contracts are available in the current catalog."))
         zwa_layout = QVBoxLayout(zwa_group)
         zwa_layout.setSpacing(4)
         
@@ -8912,6 +7448,22 @@ class MainWindow(QMainWindow):
         self.endpoint_filter.textChanged.connect(self._filter_endpoints)
         left_layout.addWidget(self.endpoint_filter)
 
+        preset_layout = QHBoxLayout()
+        self.operation_preset_choice = QComboBox()
+        self.operation_preset_choice.setEditable(True)
+        self.operation_preset_choice.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
+        self.operation_preset_choice.setMinimumContentsLength(18)
+        self.operation_preset_choice.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
+        self.operation_preset_choice.addItem(self.tr("Choose an everyday preset…"), None)
+        for preset in OPERATION_PRESETS:
+            self.operation_preset_choice.addItem(self.tr(preset["label"]), preset["id"])
+        self.operation_preset_choice.completer().setFilterMode(Qt.MatchFlag.MatchContains)
+        preset_layout.addWidget(self.operation_preset_choice, 1)
+        load_preset = QPushButton(self.tr("Load preset"))
+        load_preset.clicked.connect(self._load_operation_preset)
+        preset_layout.addWidget(load_preset)
+        left_layout.addLayout(preset_layout)
+
         self.endpoint_count = QLabel()
         self.endpoint_count.setObjectName("mutedLabel")
         left_layout.addWidget(self.endpoint_count)
@@ -9043,6 +7595,13 @@ class MainWindow(QMainWindow):
         graphql_catalog.addStretch()
         request_layout.addLayout(graphql_catalog)
         
+        field_controls = QHBoxLayout()
+        add_field = QPushButton(self.tr("Add or update field…"))
+        add_field.clicked.connect(self._add_request_field)
+        field_controls.addWidget(add_field)
+        field_controls.addStretch()
+        request_layout.addLayout(field_controls)
+
         # Request tabs (Params, Headers, Body)
         self.request_tabs = QTabWidget()
         
@@ -9137,6 +7696,10 @@ class MainWindow(QMainWindow):
         self.request_guide_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self.request_guide_table.horizontalHeader().setStretchLastSection(True)
         guide_layout.addWidget(self.request_guide_table)
+        self.published_contract_button = QPushButton(self.tr("View full API contract"))
+        self.published_contract_button.setEnabled(False)
+        self.published_contract_button.clicked.connect(self._show_published_contract)
+        guide_layout.addWidget(self.published_contract_button)
         self.api_guide_tab_index = self.request_tabs.addTab(guide_widget, self.tr("API Guide"))
         self._on_graphql_mode_toggled(False)
         
@@ -9515,7 +8078,7 @@ class MainWindow(QMainWindow):
             
             for name, details in items.items():
                 endpoint_item = QTreeWidgetItem([f"{details['method']} {name}"])
-                endpoint_item.setData(0, Qt.ItemDataRole.UserRole, details)
+                endpoint_item.setData(0, Qt.ItemDataRole.UserRole, EndpointItemData(details))
                 category_item.addChild(endpoint_item)
             
             self.endpoint_tree.addTopLevelItem(category_item)
@@ -9532,10 +8095,142 @@ class MainWindow(QMainWindow):
             )
             self.help_text.setOpenExternalLinks(True)
     
+    def _load_operation_preset(self):
+        index = self.operation_preset_choice.findText(self.operation_preset_choice.currentText(), Qt.MatchFlag.MatchExactly)
+        preset_id = self.operation_preset_choice.itemData(index) if index >= 0 else None
+        preset = next((preset for preset in OPERATION_PRESETS if preset["id"] == preset_id), None)
+        if not isinstance(preset, dict):
+            return
+        entry = preset["entry"]
+        details = _automation_entry_details(entry)
+        if "request_body" in entry:
+            details["body"] = _preset_body_template(preset)
+        legacy = {"ZIA": ("zia", "/zia"), "ZPA": ("zpa", "/zpa"), "ZDX": ("zdx", "/zdx"), "ZCC": ("zcc", "/zcc")}
+        product, prefix = legacy.get(self._current_api_type(), ("", ""))
+        if product == entry["product"] and details["path"].startswith(prefix + "/"):
+            details.pop("absolute_url")
+            details["path"] = details["path"][len(prefix):]
+        item = QTreeWidgetItem([self.tr(preset["label"])])
+        item.setData(0, Qt.ItemDataRole.UserRole, EndpointItemData(details))
+        if self._on_endpoint_selected(item, 0):
+            self.status_bar.showMessage(self.tr("Preset loaded. Fill path variables and required fields; use Add or update field for more values, then choose Send."))
+
+    def _apply_request_field(self, location: str, name: str, text: str) -> str:
+        """Merge an editable field into the request without sending or losing data."""
+        name = name.strip()
+        if not name or any(character in name for character in "\r\n"):
+            return self.tr("Enter a field name without line breaks.")
+        if location in {"query", "header"}:
+            if location == "header" and (any(character.isspace() for character in name) or ":" in name or "\r" in text or "\n" in text):
+                return self.tr("Header names and values must not contain line breaks or invalid separators.")
+            table = self.params_table if location == "query" else self.headers_table
+            row = next((row for row in range(table.rowCount()) if table.item(row, 0) and (table.item(row, 0).text().lower() == name.lower() if location == "header" else table.item(row, 0).text() == name)), None)
+            if row is None:
+                row = next((row for row in range(table.rowCount()) if not table.item(row, 0) or not table.item(row, 0).text()), table.rowCount())
+            if row == table.rowCount():
+                table.insertRow(row)
+            table.setItem(row, 0, QTableWidgetItem(name))
+            table.setItem(row, 1, QTableWidgetItem(text))
+            self.request_tabs.setCurrentIndex(0 if location == "query" else 1)
+            return ""
+        if location != "body":
+            return self.tr("Choose a query parameter, header, or JSON body field.")
+        if self.body_mode.currentData() not in {"json", "multipart", "form"} or self.graphql_mode.isChecked():
+            return self.tr("Use the body editor for raw text and GraphQL operations.")
+        try:
+            body = json.loads(self.body_input.toPlainText() or "{}")
+        except json.JSONDecodeError:
+            return self.tr("Correct the existing JSON body before adding a field.")
+        if not isinstance(body, dict):
+            return self.tr("Use the body editor for a body whose root is not an object.")
+        try:
+            value = json.loads(text)
+        except json.JSONDecodeError:
+            if text.lstrip().startswith(("{", "[", '"')):
+                return self.tr("Enter valid JSON for an object, array, or quoted string.")
+            value = text
+        definition = (self._selected_endpoint_details or {}).get("request_schema", {}).get("properties", {}).get(name, {})
+        if not isinstance(definition, dict):
+            definition = {}
+        expected = definition.get("type")
+        types = {"string": str, "integer": int, "number": (int, float), "boolean": bool, "object": dict, "array": list}
+        if expected in types and (not isinstance(value, types[expected]) or expected in {"integer", "number"} and isinstance(value, bool)):
+            return self.tr("The documented type for {name} is {type}.").format(name=name, type=expected)
+        if definition.get("enum") and value not in definition["enum"]:
+            return self.tr("Choose one of the documented values: {values}").format(values=json.dumps(definition["enum"], ensure_ascii=False))
+        body[name] = value
+        self.body_input.setPlainText(json.dumps(body, indent=2, ensure_ascii=False))
+        self.request_tabs.setCurrentIndex(2)
+        return ""
+
+    def _add_request_field(self):
+        dialog = QDialog(self)
+        dialog.setWindowTitle(self.tr("Add or update request field"))
+        dialog.resize(560, 340)
+        layout = QVBoxLayout(dialog)
+        form = QFormLayout()
+        location = QComboBox()
+        for label, key in (("Query parameter", "query"), ("Header", "header"), ("JSON body", "body")):
+            location.addItem(self.tr(label), key)
+        name = QComboBox()
+        name.setEditable(True)
+        name.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
+        form.addRow(self.tr("Location"), location)
+        form.addRow(self.tr("Field name"), name)
+        layout.addLayout(form)
+        hint = QLabel()
+        hint.setWordWrap(True)
+        layout.addWidget(hint)
+        value = QPlainTextEdit()
+        value.setPlaceholderText(self.tr('Text, or JSON such as true, 42, ["value"], or {"id": 123}'))
+        layout.addWidget(value)
+        details = self._selected_endpoint_details or {}
+        def definitions():
+            if location.currentData() == "body":
+                schema = details.get("request_schema", {})
+                return {key: {**definition, "required": key in schema.get("required", [])} for key, definition in schema.get("properties", {}).items() if isinstance(definition, dict)}
+            return {parameter["name"]: parameter for parameter in details.get("parameters", []) if parameter.get("in") == location.currentData()}
+        def show_hint():
+            definition = definitions().get(name.currentText().strip(), {})
+            hint.setText(" · ".join(str(part) for part in (definition.get("type", ""), self.tr("Required") if definition.get("required") else "", definition.get("description", ""), json.dumps(definition["enum"]) if definition.get("enum") else "") if part) or self.tr("Enter a custom field, or choose a documented field. Existing request values are preserved."))
+        def populate():
+            name.clear()
+            name.addItem("")
+            name.addItems(list(definitions()))
+            show_hint()
+        location.currentIndexChanged.connect(populate)
+        name.currentTextChanged.connect(show_hint)
+        if details.get("request_schema", {}).get("properties"):
+            location.setCurrentIndex(2)
+        populate()
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+        def apply():
+            error = self._apply_request_field(location.currentData(), name.currentText(), value.toPlainText())
+            if error:
+                QMessageBox.warning(dialog, self.tr("Request field"), error)
+            else:
+                dialog.accept()
+        buttons.accepted.connect(apply)
+        buttons.rejected.connect(dialog.reject)
+        layout.addWidget(buttons)
+        dialog.exec()
+
     def _on_endpoint_selected(self, item: QTreeWidgetItem, column: int):
-        details = item.data(0, Qt.ItemDataRole.UserRole)
+        details = _endpoint_item_details(item)
         if not details:
             return
+        # Full schemas stay in the shared catalog until selected. Storing every
+        # schema in every Qt tree item duplicates large nested QVariant trees.
+        published = AUTOMATION_HUB_BY_DOCUMENT.get(details.get("doc_url", ""))
+        if published is not None:
+            details = {**details, "request_schema": published.get("request_schema", {})}
+        item_title = item.text(0)
+        if details.get("absolute_url") and self._current_api_type() != "OneAPI":
+            oneapi_index = next((index for index in range(self.api_type.count()) if self.api_type.itemText(index).replace("🟢 ", "").replace("🔴 ", "") == "OneAPI"), -1)
+            if oneapi_index < 0:
+                QMessageBox.information(self, self.tr("OneAPI"), self.tr("Enable OneAPI in Settings to use this documented operation."))
+                return
+            self.api_type.setCurrentIndex(oneapi_index)
         self._selected_endpoint_details = details
         
         # Update request
@@ -9559,7 +8254,7 @@ class MainWindow(QMainWindow):
                 path = path.replace("https://api.zsapi.net", f"https://api.{cloud}.zsapi.net")
             customer_id = settings.value("oneapi/customer_id", "")
             if customer_id:
-                path = path.replace(":customerId", customer_id)
+                path = path.replace(":customerId", urllib.parse.quote(str(customer_id), safe="")).replace("{customerId}", urllib.parse.quote(str(customer_id), safe=""))
         elif api_type == "ZIA":
             cloud = settings.value("zia/cloud", "zsapi.zscaler.net")
             base_url = f"https://{cloud}"
@@ -9568,7 +8263,7 @@ class MainWindow(QMainWindow):
             base_url = f"https://{cloud}"
             # Replace customer ID placeholder
             customer_id = settings.value("zpa/customer_id", "")
-            path = path.replace("{customerId}", customer_id)
+            path = path.replace("{customerId}", urllib.parse.quote(str(customer_id), safe="")) if customer_id else path
         elif api_type == "ZDX":
             cloud = settings.value("zdx/cloud", "api.zdxcloud.net")
             base_url = f"https://{cloud}"
@@ -9621,7 +8316,7 @@ class MainWindow(QMainWindow):
                     base_url = "https://api.zsapi.net"
             # Replace customerId placeholder for ZPA endpoints
             customer_id = settings.value("oneapi/customer_id", "")
-            path = path.replace("{customerId}", customer_id)
+            path = path.replace("{customerId}", urllib.parse.quote(str(customer_id), safe="")) if customer_id else path
         else:
             base_url = ""
         
@@ -9630,7 +8325,14 @@ class MainWindow(QMainWindow):
         
         # Update body if present
         if "body" in details:
-            self.body_input.setPlainText(json.dumps(details["body"], indent=2))
+            template = details["body"]
+            if details.get("request_content_type") == "multipart/form-data" and isinstance(template, dict):
+                properties = details.get("request_schema", {}).get("properties", {})
+                files = [name for name, schema in properties.items() if isinstance(schema, dict) and schema.get("format") == "binary"]
+                template = {name: value for name, value in template.items() if name not in files}
+                if files:
+                    self.multipart_file_field.setText(files[0])
+            self.body_input.setPlainText(json.dumps(template, indent=2))
             content_type = str(details.get("request_content_type") or "application/json")
             if content_type == "application/x-www-form-urlencoded":
                 self._set_body_mode("form")
@@ -9686,14 +8388,37 @@ class MainWindow(QMainWindow):
         response_codes = ", ".join(map(str, details.get("response_codes", [])))
         responses = f"<br><br><b>{self.tr('Documented response codes')}:</b> {html.escape(response_codes)}" if response_codes else ""
         self.help_text.setText(
-            f"<b>{html.escape(item.text(0))}</b><br><br>"
+            f"<b>{html.escape(item_title)}</b><br><br>"
             f"{html.escape(str(details.get('description', '')))}{responses}{doc_link}"
         )
         self.help_text.setOpenExternalLinks(True)
 
+        return True
+
+    def _show_published_contract(self):
+        """Inspect bundled official schemas without networking or sending a request."""
+        details = self._selected_endpoint_details or {}
+        key = hashlib.sha256(str(details.get("doc_url", "")).encode()).hexdigest()
+        try:
+            with zipfile.ZipFile(_resource_path("data/zscaler_api_contracts.zip")) as archive:
+                contract = json.loads(archive.read(key + ".json"))
+        except (OSError, KeyError, ValueError, zipfile.BadZipFile) as error:
+            QMessageBox.information(self, self.tr("API Guide"), self.tr("No bundled published contract is available for this request.") + "\n" + str(error))
+            return
+        dialog = QDialog(self)
+        dialog.setWindowTitle(self.tr("Published API contract"))
+        dialog.resize(900, 650)
+        layout = QVBoxLayout(dialog)
+        text = QPlainTextEdit()
+        text.setReadOnly(True)
+        text.setPlainText(json.dumps(contract, indent=2, ensure_ascii=False))
+        layout.addWidget(text)
+        dialog.exec()
+
     def _populate_api_guide(self, details: dict):
         """Render the documentation-derived request contract without making guesses."""
         parameters = details.get("parameters", []) if isinstance(details.get("parameters", []), list) else []
+        self.published_contract_button.setEnabled(bool(details.get("doc_url")))
         self.request_guide_table.setRowCount(len(parameters))
         for row, parameter in enumerate(parameters):
             values = (
@@ -9713,6 +8438,8 @@ class MainWindow(QMainWindow):
         )
         if isinstance(details.get("pagination"), dict):
             status += " " + self.tr("Documented {mode} pagination is available as an explicit bounded option.").format(mode=details["pagination"].get("mode", ""))
+        if details.get("deprecated"):
+            status += " " + self.tr("This operation is deprecated in the published API contract.")
         self.request_guide_status.setText(status)
 
     def _configure_documented_pagination(self, details: dict):
@@ -9743,6 +8470,7 @@ class MainWindow(QMainWindow):
         self._selected_endpoint_details = None
         self.paginate_request.setChecked(False)
         self.pagination_controls_widget.setEnabled(False)
+        self.published_contract_button.setEnabled(False)
         self.request_guide_status.setText(self.tr("The URL was edited manually. Select an endpoint again to attach its documented request contract."))
 
     def _populate_path_variables(self, url: str):
@@ -9750,7 +8478,7 @@ class MainWindow(QMainWindow):
         names = []
         url_path = urllib.parse.urlsplit(url).path
         for colon_name, brace_name in re.findall(
-            r":([A-Za-z][A-Za-z0-9_]*)|\{([A-Za-z][A-Za-z0-9_]*)\}", url_path
+            r"(?:^|/):([A-Za-z][A-Za-z0-9_]*)|\{([A-Za-z][A-Za-z0-9_]*)\}", url_path
         ):
             name = colon_name or brace_name
             if name not in names:
@@ -9768,7 +8496,7 @@ class MainWindow(QMainWindow):
         """Update API dropdown based on enabled APIs in settings."""
         settings = QSettings("Zscaler", "APIClient")
         
-        all_apis = ["OneAPI", "ZIA", "ZPA", "ZDX", "ZCC", "ZIdentity", "ZTW", "ZWA", "EASM"]
+        all_apis = ["OneAPI", "ZIA", "ZPA", "ZDX", "ZCC", "ZIdentity", "ZTW", "EASM"]
         enabled_apis = []
         
         for api in all_apis:
@@ -9894,7 +8622,7 @@ class MainWindow(QMainWindow):
             any_visible = False
             for j in range(category.childCount()):
                 child = category.child(j)
-                details = child.data(0, Qt.ItemDataRole.UserRole) or {}
+                details = _endpoint_item_details(child)
                 haystack = " ".join([
                     category.text(0), child.text(0), details.get("description", ""),
                     details.get("absolute_url", details.get("path", "")),
@@ -9912,10 +8640,11 @@ class MainWindow(QMainWindow):
 
     def _on_endpoint_double_clicked(self, item, column: int):
         """Run reads quickly, but require a separate action for every write."""
-        details = item.data(0, Qt.ItemDataRole.UserRole)
+        details = _endpoint_item_details(item)
         if not details:
             return
-        self._on_endpoint_selected(item, column)
+        if not self._on_endpoint_selected(item, column):
+            return
         if str(details.get("method", "")).upper() in {"POST", "PUT", "PATCH", "DELETE"}:
             QMessageBox.information(
                 self, self.tr("Write request prepared"),
@@ -10034,6 +8763,10 @@ class MainWindow(QMainWindow):
         api_type = self._current_api_type()
         settings = QSettings("Zscaler", "APIClient")
         
+        if api_type in {"ZIdentity", "ZTW", "EASM", "ZWA"}:
+            QMessageBox.information(self, self.tr("OneAPI authentication"), self.tr("Use OneAPI authentication for the published product catalog. Workflow Automation has no published REST operations in this catalog."))
+            return
+
         self._log_output(f"Authenticating {api_type}...")
         
         if api_type == "ZIA":
@@ -10083,75 +8816,29 @@ class MainWindow(QMainWindow):
                 json.dumps({"apiKey": api_key, "secretKey": api_secret}, indent=2), "json"
             )
 
-        elif api_type in ["ZPA", "ZDX", "ZIdentity", "ZTW", "ZWA", "EASM"]:
-            # OAuth-based APIs
+        elif api_type in {"ZPA", "ZDX"}:
             api_lower = api_type.lower()
             cloud = settings.value(f"{api_lower}/cloud", "")
-            
-            # Handle different credential field names
-            if api_type == "ZDX":
-                client_id = settings.value("zdx/key_id", "")
-                client_secret = secure_get("zdx_key_secret")
-            else:
-                client_id = settings.value(f"{api_lower}/client_id", "")
-                client_secret = secure_get(f"{api_lower}_client_secret")
-            
+            client_id = settings.value("zdx/key_id" if api_type == "ZDX" else "zpa/client_id", "")
+            client_secret = secure_get("zdx_key_secret" if api_type == "ZDX" else "zpa_client_secret")
             if not all([cloud, client_id, client_secret]):
                 self._log_output(f"{api_type} credentials not configured. Go to Settings.", "error")
-                QMessageBox.warning(self, self.tr("Error"), 
-                    self.tr(f"{api_type} credentials not configured. Please go to Settings."))
+                QMessageBox.warning(self, self.tr("Error"), self.tr("Configure product credentials in Settings before authenticating."))
                 return
-            
-            # Build OAuth URL based on API type
-            if api_type == "ZPA":
-                url = f"https://{cloud}/signin"
-            elif api_type == "ZIdentity":
-                domain = settings.value("zidentity/domain", "")
-                # ZIdentity uses /oauth2/v1/token endpoint on zslogin domain
-                if domain:
-                    # If domain looks like a vanity domain (no dots), construct zslogin URL
-                    if "." not in domain:
-                        url = f"https://{domain}.zslogin.net/oauth2/v1/token"
-                    else:
-                        url = f"https://{domain}/oauth2/v1/token"
-                else:
-                    url = f"https://{cloud}/oauth2/v1/token"
-            elif api_type == "ZDX":
-                # ZDX tenants can be provisioned for API v1 or v2.
+            self.method_combo.setCurrentText("● POST")
+            if api_type == "ZDX":
                 version = str(settings.value("zdx/api_version", "v2"))
                 version = version if version in {"v1", "v2"} else "v2"
-                url = f"https://{cloud}/{version}/oauth/token"
-            elif api_type in ("ZTW", "ZWA", "EASM"):
-                # These APIs use /oauth/token
-                url = f"https://{cloud}/oauth/token"
-            else:
-                url = f"https://{cloud}/oauth2/token"
-            
-            self.url_input.setText(url)
-            self.method_combo.setCurrentText("● POST")
-            
-            # Set content type and body based on API type
-            if api_type == "ZDX":
-                # ZDX uses JSON body with key_id/key_secret
+                self.url_input.setText(f"https://{cloud}/{version}/oauth/token")
                 self.headers_table.setItem(0, 0, QTableWidgetItem("Content-Type"))
                 self.headers_table.setItem(0, 1, QTableWidgetItem("application/json"))
-                body = json.dumps({
-                    "key_id": client_id,
-                    "key_secret": client_secret
-                }, indent=2)
-                self._set_body_mode("json")
+                self._submit_sensitive_auth_request(json.dumps({"key_id": client_id, "key_secret": client_secret}), "json")
             else:
-                # Other APIs use form-urlencoded
+                self.url_input.setText(f"https://{cloud}/signin")
                 self.headers_table.setItem(0, 0, QTableWidgetItem("Content-Type"))
                 self.headers_table.setItem(0, 1, QTableWidgetItem("application/x-www-form-urlencoded"))
-                form = {"client_id": client_id, "client_secret": client_secret}
-                if api_type != "ZPA":
-                    form["grant_type"] = "client_credentials"
-                body = urllib.parse.urlencode(form)
-                self._set_body_mode("form")
-            
-            self._submit_sensitive_auth_request(body, "json" if api_type == "ZDX" else "form")
-            
+                self._submit_sensitive_auth_request(urllib.parse.urlencode({"client_id": client_id, "client_secret": client_secret}), "form")
+
         elif api_type == "OneAPI":
             # OneAPI uses ZIdentity OAuth2 with vanity domain
             vanity_domain = settings.value("oneapi/vanity_domain", "")
@@ -10194,11 +8881,13 @@ class MainWindow(QMainWindow):
         settings = QSettings("Zscaler", "APIClient")
         provider = settings.value("ai/provider", "catalog")
         words = {word for word in re.findall(r"[a-z0-9]+", question.lower()) if len(word) > 2}
+        read_intent = bool(words & {"list", "get", "show", "find", "read", "retrieve", "visa", "lista", "hämta", "sök"}) and not bool(words & {"create", "update", "delete", "remove", "add", "patch", "enable", "disable", "skapa", "ändra", "radera"})
+        candidates = [entry for entry in AUTOMATION_HUB_CATALOG if not read_intent or entry["method"] in {"GET", "HEAD", "OPTIONS"}]
         def score(endpoint):
             haystack = " ".join(str(endpoint.get(key, "")) for key in ("product", "category", "name", "description", "url")).lower()
             product = str(endpoint.get("product", "")).lower()
             return sum(word in haystack for word in words) + (10 if product in words else 0)
-        matches = sorted(AUTOMATION_HUB_CATALOG, key=score, reverse=True)
+        matches = sorted(candidates, key=score, reverse=True)
         matches = [match for match in matches if score(match)][:20]
         if not matches:
             self.ai_summary.setText(self.tr("No matching API operation was found. Try product and resource names."))
@@ -10206,7 +8895,7 @@ class MainWindow(QMainWindow):
             return
         best = matches[0]
         request_item = QTreeWidgetItem([f"{best['method']} {best['name']}"])
-        request_item.setData(0, Qt.ItemDataRole.UserRole, _automation_entry_details(best))
+        request_item.setData(0, Qt.ItemDataRole.UserRole, EndpointItemData(_automation_entry_details(best)))
         self._on_endpoint_selected(request_item, 0)
         summary = self.tr("Suggested request: {method} {name}. Review the attached API Guide and all template values before running.").format(method=best["method"], name=best["name"])
         if provider != "catalog":
@@ -11250,6 +9939,13 @@ class MainWindow(QMainWindow):
 
     def _submit_sensitive_auth_request(self, payload: str, body_mode: str):
         """Send an authentication payload without exposing its secrets in the editor."""
+        self._detach_endpoint_contract()
+        self.graphql_mode.setChecked(False)
+        self.variables_table.setRowCount(0)
+        self.params_table.clearContents()
+        self.headers_table.clearContents()
+        self.headers_table.setItem(0, 0, QTableWidgetItem("Content-Type"))
+        self.headers_table.setItem(0, 1, QTableWidgetItem("application/x-www-form-urlencoded" if body_mode == "form" else "application/json"))
         self._set_body_mode(body_mode)
         self.body_input.setPlainText(str(redact_sensitive(payload)))
         self._send_request(transient_body=payload)
@@ -11283,7 +9979,10 @@ class MainWindow(QMainWindow):
                 missing_variables.append(name)
                 continue
             encoded = urllib.parse.quote(value, safe="")
-            url = url.replace(f":{name}", encoded).replace(f"{{{name}}}", encoded)
+            parts = urllib.parse.urlsplit(url)
+            path = parts.path.replace(f"{{{name}}}", encoded)
+            path = re.sub(r"(?<=/):" + re.escape(name) + r"(?=/|:|\.|$)", lambda match: encoded, path)
+            url = urllib.parse.urlunsplit(parts._replace(path=path))
         if missing_variables:
             self.request_tabs.setCurrentIndex(self.path_variables_tab_index)
             QMessageBox.warning(
@@ -11359,7 +10058,8 @@ class MainWindow(QMainWindow):
             return
         
         if params:
-            url += "?" + urllib.parse.urlencode(params)
+            for name, value in params.items():
+                url = url_with_query_value(url, name, value)
         
         # Get body
         body = None
@@ -11424,7 +10124,20 @@ class MainWindow(QMainWindow):
                         return
                     self.body_input.setPlainText(json.dumps(body, indent=2, ensure_ascii=False))
                 history_body = body
-        
+
+        if details.get("request_body_required") and body is None:
+            self.request_tabs.setCurrentIndex(2)
+            QMessageBox.warning(self, self.tr("Missing request body"), self.tr("This operation requires a request body according to its published API contract."))
+            return
+
+        schema = details.get("request_schema", {})
+        if isinstance(body, dict):
+            missing_body_fields = [name for name in schema.get("required", []) if name not in body or body[name] is None or isinstance(body[name], str) and not body[name].strip()]
+            if missing_body_fields:
+                self.request_tabs.setCurrentIndex(2)
+                QMessageBox.warning(self, self.tr("Missing body fields"), self.tr("Enter required body fields: {names}").format(names=", ".join(missing_body_fields)))
+                return
+
         # Send request
         self.status_bar.showMessage(self.tr("Sending request..."))
         self.send_btn.setEnabled(False)
@@ -12038,6 +10751,7 @@ class MainWindow(QMainWindow):
         self.paginate_request.setChecked(False)
         self.pagination_controls_widget.setEnabled(False)
         self.request_guide_table.setRowCount(0)
+        self.published_contract_button.setEnabled(False)
         self.request_guide_status.setText(self.tr("Select a documented endpoint to inspect its request contract."))
         self.graphql_mode.setChecked(False)
         self.response_body.clear()

@@ -9,8 +9,28 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
+from scripts.generate_release_checksums import checksums
+
 
 class BuildWorkflowTests(unittest.TestCase):
+    def test_release_checksums_use_downloaded_asset_names_and_reject_duplicates(self):
+        import hashlib
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "linux-build").mkdir()
+            (root / "linux-build/package.tar.gz").write_bytes(b"release package")
+            expected = hashlib.sha256(b"release package").hexdigest() + "  package.tar.gz\n"
+            self.assertEqual(expected, checksums(root))
+            (root / "package.tar.gz").write_bytes(b"duplicate")
+            with self.assertRaises(ValueError):
+                checksums(root)
+
+    def test_release_is_gated_on_tests_and_all_desktop_builds(self):
+        workflow = (Path(__file__).parent.parent / ".github/workflows/build.yml").read_text()
+        self.assertIn("needs: [validate, build-linux, build-windows, build-macos]", workflow)
+        self.assertIn("Test release source and bundled contracts", workflow)
+        self.assertIn("scripts/generate_release_checksums.py artifacts", workflow)
+
     def test_every_native_build_explicitly_includes_local_service_modules(self):
         workflow = (Path(__file__).parent.parent / ".github/workflows/build.yml").read_text(
             encoding="utf-8"

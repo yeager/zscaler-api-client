@@ -2,7 +2,7 @@
 
 <img src="assets/branding/zs-api-client-logo.png" alt="ZS API Client" width="128" align="right">
 
-🔐 A Postman-like desktop application for all Zscaler APIs
+🔐 A Postman-like desktop application for published Zscaler APIs
 
 [![Latest Release](https://img.shields.io/github/v/release/yeager/zscaler-api-client)](https://github.com/yeager/zscaler-api-client/releases)
 [![License: GPL-3.0](https://img.shields.io/badge/License-GPL%203.0-blue.svg)](LICENSE)
@@ -10,7 +10,7 @@
 
 ![Screenshot](screenshots/main.png)
 
-Current release: [v2.8.12](https://github.com/yeager/zscaler-api-client/releases/tag/v2.8.12).
+Current release: [v2.9.0](https://github.com/yeager/zscaler-api-client/releases/tag/v2.9.0).
 
 ## 🛡️ Security First
 
@@ -37,7 +37,7 @@ ZS API Client is built with security as a top priority:
 ## ✨ Features
 
 ### API Coverage
-- **Automation Hub catalog** – 1,000+ executable REST operations generated from
+- **Automation Hub catalog** – 1,700+ executable REST operations generated from
   [Zscaler Automation Hub](https://automate.zscaler.com), including:
   - AI Security, Business Insights, EASM, Event Monitoring, and URBAC
   - ZIA (Zscaler Internet Access)
@@ -46,19 +46,22 @@ ZS API Client is built with security as a top priority:
   - ZCC (Client Connector)
   - ZIdentity (Identity & Access Management)
   - Zscaler Cellular and Cloud/Branch Connector
-  - ZWA (Workflow Automation)
+  - AI Guard and Risk360 analytics
 - **Reproducible updates** – `python3 scripts/update_api_catalog.py` refreshes
-  the bundled REST and ZInsights GraphQL catalogs directly from the official documentation index.
-- **ZInsights GraphQL** – Browse all 28 documented analytics queries and 77 schema
+  the bundled REST and ZInsights GraphQL catalogs from the official published OpenAPI operations and GraphQL documentation. The full
+  request/response contracts are bundled for offline inspection in **API Guide → View full API contract**.
+  Search-index announcement text is never used as an API contract.
+- **ZInsights GraphQL** – Browse all 128 documented analytics queries and 244 schema
   types, load official query examples for review, or introspect an authenticated endpoint.
 
 ### Developer Experience
-- **1,000+ Endpoints** – Browse all executable Automation Hub REST operations in an organized tree view
+- **1,700+ Endpoints** – Browse all executable Automation Hub REST operations in an organized tree view
 - **Inline Documentation** – Direct links to official Zscaler API docs for each endpoint
 - **API Guide contracts** – Inspect documented query, path, and header fields with types, required flags, defaults, body templates, and response codes directly in the request editor
 - **Complete collection reads** – Explicitly follow documented numbered, offset, or cursor pagination with hard page/transfer limits, retained page envelopes, and partial-result warnings
 - **Rate-limit-aware reads** – Safely retry only idempotent GET, HEAD, and OPTIONS requests with cancellable, bounded `Retry-After`/exponential backoff; write requests are never retried automatically
 - **Documentation-grounded AI** – Natural-language matches attach the same request contract and suggest only parameters published for that operation
+- **50 everyday presets** – Prepare common user, group, location, application, device, and alert operations. Search presets, load a task, fill required values, and add documented or custom query/header/JSON fields without sending automatically.
 - **Request Builder** – Full control over URL, params, headers, and JSON body
 - **Dataflow chains** – Build reviewed, same-host workflows where later requests safely reference earlier JSON values; inspect a status chart/table and export masked evidence
 - **Complete HTTP bodies** – Send JSON, raw text, URL-encoded forms, or multipart file uploads without persisting local file paths
@@ -179,14 +182,11 @@ extracted bundle to install a per-user menu entry, application icon, and
 | ZIA | Cloud, API Key, Username, Password |
 | ZPA | Cloud, Client ID, Client Secret, Customer ID |
 | ZDX | Cloud, API Key, API Secret |
-| ZCC | Cloud, Client ID, Client Secret |
-| ZIdentity | Vanity Domain, Client ID, Client Secret |
-| ZTW | Cloud, Client ID, Client Secret |
-| ZWA | Cloud, Client ID, Client Secret |
-| EASM | Cloud, API Key, API Secret |
+| ZCC | Cloud, API Key, API Secret |
+| OneAPI (all published products) | Vanity Domain, Client ID, Client Secret |
 
 ### 2. Authenticate
-Select an API → Choose an **Authenticate** endpoint → Click **Send**
+Select an API → Click **Authenticate**. Use **OneAPI** for the additional published products.
 
 ### 3. Explore & Test
 Browse endpoints in the tree, modify parameters, and send requests!
@@ -253,42 +253,20 @@ End-user experience monitoring.
 - Alerts
 
 ### ZCC (Client Connector)
-Endpoint agent management.
-- Device Inventory
-- Compliance Status
-- Software Updates
-- Enrollment Tokens
-- Troubleshooting Logs
+Device inventory, app profiles, forwarding profiles, trusted networks, and the
+other operations in the current official catalog. See the [app profile extraction
+guide](docs/ZCC_APP_PROFILE_EXTRACTION.md) for profile → forwarding profile → ZIA/ZPA actions.
 
-### ZIdentity (Identity & Access Management)
-User identity and SSO.
-- User & Group Management
-- SCIM 2.0 Provisioning
-- Identity Providers (SAML/OIDC)
-- API Client Management
-- Audit Logs
+### Additional OneAPI products
+ZIdentity, Cloud/Branch Connector, EASM, AI Security, AI Guard, Cellular,
+Business Insights, Event Monitoring, URBAC, and Risk360 are exposed through their
+published contracts. ZIdentity, Cloud/Branch Connector, and EASM product views
+select OneAPI when an operation is opened; their legacy URLs are not inferred.
+Workflow Automation has no published REST contracts in this Automation Hub
+snapshot and is not advertised as supported.
 
-### ZTW (Zero Trust Workloads)
-Branch connector management.
-- Branch Connectors
-- Service Edges
-- Traffic Forwarding
-- Location Management
-
-### ZWA (Workflow Automation)
-Security automation workflows.
-- Workflow Management
-- Execution History
-- Triggers & Actions
-- Templates
-
-### EASM (External Attack Surface Management)
-External threat discovery.
-- Asset Discovery
-- Vulnerability Management
-- Risk Assessment
-- Certificate Monitoring
-- Scan Management
+The [2026-12-10 API review](docs/API_REVIEW_2026-12-10.md) records exact coverage,
+corrections, source limitations, and validation scope.
 
 ## ⌨️ Keyboard Shortcuts
 
@@ -330,17 +308,12 @@ python3 scripts/compile_translations.py
 
 ## 📚 Documentation
 
-| API | Official Docs |
-|-----|---------------|
-| ZIA | [help.zscaler.com/zia/api](https://help.zscaler.com/zia/api) |
-| ZPA | [help.zscaler.com/zpa/api-reference](https://help.zscaler.com/zpa/api-reference) |
-| ZDX | [help.zscaler.com/zdx/api-reference](https://help.zscaler.com/zdx/api-reference) |
-| ZCC | [help.zscaler.com/zcc/api-reference](https://help.zscaler.com/zcc/api-reference) |
-| ZIdentity | [help.zscaler.com/zidentity/api-reference](https://help.zscaler.com/zidentity/api-reference) |
-| ZTW | [help.zscaler.com/cloud-branch-connector/api-reference](https://help.zscaler.com/cloud-branch-connector/api-reference) |
-| ZWA | [help.zscaler.com/workflow-automation/api-reference](https://help.zscaler.com/workflow-automation/api-reference) |
-| EASM | [help.zscaler.com/easm/api-reference](https://help.zscaler.com/easm/api-reference) |
-| Zscaler Configuration Center | [config.zscaler.com/zscaler.net/cenr](https://config.zscaler.com/zscaler.net/cenr) |
+| Reference | Official Docs |
+|-----------|---------------|
+| API reference and guides | [Zscaler Automation Hub](https://automate.zscaler.com) |
+| OneAPI and authentication | [Understanding OneAPI](https://automate.zscaler.com/docs/api-reference-and-guides/guides/UnderstandingOneAPI) |
+| Rate limits | [Product-specific limits](https://automate.zscaler.com/docs/api-reference-and-guides/guides/rate-limiting/) |
+| Zscaler Configuration Center | [Cloud Enforcement Nodes](https://config.zscaler.com/zscaler.net/cenr) |
 
 **Official SDK:** [zscaler-sdk-python](https://github.com/zscaler/zscaler-sdk-python)
 

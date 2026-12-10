@@ -4,6 +4,27 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+## [2.9.0] - 2026-12-10
+
+### Added
+- Added 50 catalog-backed everyday presets across ZIA, ZPA, ZCC, ZDX, and ZIdentity, with minimal required-field templates and a guided editor for additional query, header, and typed JSON body fields. Loading a preset never sends a request.
+
+### Changed
+- Rebuilt API coverage from all published Automation Hub OpenAPI operations: 1,763 REST operations across 14 products, plus 128 GraphQL queries and 244 types.
+- Bundled full request/response contracts for offline inspection from the API Guide; parameter constraints, required bodies, multipart fields, and deprecation flags use structured documentation.
+- Replaced speculative product-menu endpoints with the same official contracts as OneAPI. ZIA, ZPA, ZDX, and ZCC retain their legacy transport; other published product views use OneAPI. Removed unsupported Workflow Automation coverage claims and guessed legacy authentication calls.
+
+### Security
+- API transport no longer follows redirects, keeping credentials and request bodies on the selected destination. Authentication clears stale operation contracts, path variables, and parameters before sending its own payload.
+
+### Fixed
+- Validate the entire documentation snapshot before replacing any bundled catalog; reject undecodable routes, missing contracts, conflicting operations, or incomplete GraphQL examples.
+- Preserve colon action suffixes such as `sns:verify` and `{id}:updatepassword`; they are not path variables.
+- Keep OneAPI requests on OneAPI authentication when selected from another product view, preserve existing URL query parameters, and substitute both documented customer-ID placeholder formats.
+- Restrict explicit read-intent catalog suggestions to read methods; correct zero-based page-count termination and require documented pagination origins.
+- Keep multipart binary fields in the file picker rather than duplicating them as scalar template fields.
+- Document ZCC app-profile extraction using the response's `onNetPolicy` forwarding profile and both ZIA/ZPA action lists.
+
 ## [2.8.12] - 2026-09-02
 
 ### Security

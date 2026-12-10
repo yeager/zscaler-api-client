@@ -12,6 +12,26 @@ permissions:
   id-token: write
 
 jobs:
+  validate:
+    name: Validate release source and API contracts
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.11'
+      - name: Install validation dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libegl1 libxcb-cursor0 libxkbcommon0
+          pip install -r requirements.txt ruff
+      - name: Check runtime symbols
+        run: python -m ruff check --select F zscaler_api_client.py feature_services.py pac_services.py schedule_services.py zscaler_config_services.py evidence_signing.py scripts tests
+      - name: Test release source and bundled contracts
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: python -m unittest discover -s tests -q
+
   build-linux:
     runs-on: ubuntu-22.04
     steps:
@@ -37,6 +57,9 @@ jobs:
           cp ../packaging/linux/zs-api-client.desktop ../packaging/linux/install.sh "ZS API Client/packaging/linux/"
           tar czf ZS-API-Client-linux-x64.tar.gz "ZS API Client"
           cd ..
+          for resource in zscaler_api_catalog.json zscaler_graphql_catalog.json zscaler_api_contracts.zip zscaler_operation_presets.json; do
+            test -f "dist/ZS API Client/_internal/data/$resource"
+          done
           python scripts/generate_spdx_sbom.py --artifact dist/ZS-API-Client-linux-x64.tar.gz --output dist/ZS-API-Client-linux-x64.spdx.json
       - name: Smoke test frozen Linux application
         run: |
@@ -84,7 +107,9 @@ jobs:
           if (-not (Test-Path $runtimeRoot)) { $runtimeRoot = $bundle }
           $resources = @(
             "feature_services.py", "evidence_signing.py", "schedule_services.py",
-            "pac_services.py", "zscaler_config_services.py", "assets\branding\zs-api-client-logo.png"
+            "pac_services.py", "zscaler_config_services.py", "assets\branding\zs-api-client-logo.png",
+            "data\zscaler_api_catalog.json", "data\zscaler_graphql_catalog.json",
+            "data\zscaler_api_contracts.zip", "data\zscaler_operation_presets.json"
           )
           foreach ($resource in $resources) {
             if (-not (Test-Path (Join-Path $runtimeRoot $resource))) {
@@ -157,7 +182,7 @@ jobs:
           pyinstaller --noconfirm --windowed --name "ZS API Client" --icon assets/icons/zs-api-client.icns --osx-bundle-identifier com.yeager.zscaler-api-client --add-data "translations:translations" --add-data "data:data" --add-data "assets:assets" --add-data "CHANGELOG.md:." --add-data "feature_services.py:." --add-data "evidence_signing.py:." --add-data "schedule_services.py:." --add-data "pac_services.py:." --add-data "zscaler_config_services.py:." --collect-all cryptography --hidden-import keyring.backends.macOS --hidden-import feature_services --hidden-import evidence_signing --hidden-import schedule_services --hidden-import pac_services --hidden-import zscaler_config_services zscaler_api_client.py
           test "$(lipo -archs 'dist/ZS API Client.app/Contents/MacOS/ZS API Client')" = "${{ matrix.architecture }}"
           resource_dir="dist/ZS API Client.app/Contents/Resources"
-          for resource in feature_services.py evidence_signing.py schedule_services.py pac_services.py zscaler_config_services.py assets/branding/zs-api-client-logo.png; do
+          for resource in feature_services.py evidence_signing.py schedule_services.py pac_services.py zscaler_config_services.py assets/branding/zs-api-client-logo.png data/zscaler_api_catalog.json data/zscaler_graphql_catalog.json data/zscaler_api_contracts.zip data/zscaler_operation_presets.json; do
             test -f "$resource_dir/$resource"
           done
           python scripts/smoke_frozen_app.py --timeout 12 -- "dist/ZS API Client.app/Contents/MacOS/ZS API Client"
@@ -181,7 +206,7 @@ jobs:
             dist/ZS-API-Client-macos-${{ matrix.artifact_suffix }}.spdx.json
 
   release:
-    needs: [build-linux, build-windows, build-macos]
+    needs: [validate, build-linux, build-windows, build-macos]
     runs-on: ubuntu-latest
     if: startsWith(github.ref, 'refs/tags/')
     permissions:
@@ -195,13 +220,12 @@ jobs:
 
       - name: Generate release checksums
         run: |
-          find artifacts -type f -printf '%f\n' | sort | while read -r file; do
-            find artifacts -type f -name "$file" -exec sha256sum {} \;
-          done > SHA256SUMS
+          python3 scripts/generate_release_checksums.py artifacts --output SHA256SUMS
       
       - name: Create Release
         uses: softprops/action-gh-release@v3
         with:
+          fail_on_unmatched_files: true
           files: |
             artifacts/linux-build/ZS-API-Client-linux-x64.tar.gz
             artifacts/linux-build/ZS-API-Client-linux-x64.spdx.json
@@ -214,6 +238,14 @@ jobs:
             SHA256SUMS
           body: |
             ## ZS API Client ${{ github.ref_name }}
+
+            ### What's new
+
+            - 1,763 REST operations across 14 products, plus 128 GraphQL queries and 244 types, verified against published Automation Hub contracts.
+            - 50 everyday presets for ZIA, ZPA, ZCC, ZDX, and ZIdentity. Load a task, fill required values, and add query, header, or JSON body fields before sending.
+            - Full offline API contracts, corrected product menus, authentication selection, pagination, path variables, and multipart templates.
+            - ZCC app-profile extraction guide covering `onNetPolicy` and both ZIA/ZPA forwarding actions.
+            - ZIdentity, Cloud/Branch Connector, and EASM product views use OneAPI credentials. Workflow Automation is no longer advertised as covered by the published catalog.
             
             ### Downloads
             

@@ -11,6 +11,7 @@ from unittest.mock import MagicMock, patch
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6.QtWidgets import QApplication
+from PySide6.QtCore import QCoreApplication, QEvent
 
 import zscaler_api_client as client
 
@@ -26,6 +27,7 @@ class MainWindowTests(unittest.TestCase):
     def tearDown(self):
         self.window.close()
         self.window.deleteLater()
+        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
         self.app.processEvents()
 
     def test_complete_catalog_is_visible(self):
@@ -677,7 +679,7 @@ class MainWindowTests(unittest.TestCase):
 
     def test_documented_zinsights_schema_and_query_are_available_without_auto_run(self):
         queries = [entry for entry in client.ZINSIGHTS_GRAPHQL_CATALOG if entry.get("kind") == "query"]
-        self.assertEqual(28, len(queries))
+        self.assertGreaterEqual(len(queries), 128)
         documented = next(entry for entry in queries if entry.get("query"))
         with patch.object(client, "ApiWorker") as worker:
             self.window._load_documented_graphql_query(documented)
@@ -687,8 +689,9 @@ class MainWindowTests(unittest.TestCase):
         self.assertEqual(documented["query"], json.loads(self.window.body_input.toPlainText())["query"])
         self.window._browse_documented_graphql_schema()
         self.assertEqual(2, self.window.graphql_schema_tree.topLevelItemCount())
-        self.assertIn("28", self.window.graphql_schema_tree.topLevelItem(0).text(0))
-        self.assertIn("77", self.window.graphql_schema_tree.topLevelItem(1).text(0))
+        self.assertIn(str(len(queries)), self.window.graphql_schema_tree.topLevelItem(0).text(0))
+        types = [entry for entry in client.ZINSIGHTS_GRAPHQL_CATALOG if entry.get("kind") == "type"]
+        self.assertIn(str(len(types)), self.window.graphql_schema_tree.topLevelItem(1).text(0))
 
     def test_graphql_introspection_is_scoped_to_its_endpoint(self):
         self.assertNotEqual(
@@ -2148,6 +2151,176 @@ class MainWindowTests(unittest.TestCase):
         self.assertEqual(self.window.method_combo.currentText(), "● GET")
         self.assertIn("/zpa/", self.window.url_input.text())
         self.assertGreater(self.window.ai_table.rowCount(), 0)
+
+    def test_zcc_product_view_uses_published_profile_path_and_legacy_host(self):
+        settings = client.QSettings("Zscaler", "APIClient")
+        previous = settings.value("zcc/cloud", None)
+        try:
+            settings.setValue("zcc/cloud", "mobile.example.test")
+            self.window.api_type.addItem("ZCC")
+            self.window.api_type.setCurrentText("ZCC")
+            details = next(details for group in client.ZCC_ENDPOINTS.values() for details in group.values()
+                           if details["method"] == "GET" and details["path"].endswith("/application-profiles/{profileId}"))
+            item = client.QTreeWidgetItem(["GET profile"])
+            item.setData(0, client.Qt.ItemDataRole.UserRole, details)
+            with patch.object(client, "ApiWorker") as worker:
+                self.window._on_endpoint_selected(item, 0)
+            worker.assert_not_called()
+            self.assertEqual("https://mobile.example.test/papi/public/v1/application-profiles/{profileId}", self.window.url_input.text())
+            self.assertEqual("profileId", self.window.variables_table.item(0, 0).text())
+        finally:
+            settings.remove("zcc/cloud") if previous is None else settings.setValue("zcc/cloud", previous)
+
+    def test_colon_action_suffix_is_not_a_path_variable(self):
+        self.window._populate_path_variables("https://api.zsapi.net/ziam/admin/api/v1/users/{id}:updatepassword")
+        self.assertEqual(1, self.window.variables_table.rowCount())
+        self.assertEqual("id", self.window.variables_table.item(0, 0).text())
+        self.window._populate_path_variables("https://api.zsapi.net/event-monitoring/subscriptions/channels/sns:verify")
+        self.assertEqual(0, self.window.variables_table.rowCount())
+
+    def test_multipart_template_leaves_binary_field_to_file_picker(self):
+        self.window.api_type.addItem("OneAPI")
+        self.window.api_type.setCurrentText("OneAPI")
+        entry = next(entry for entry in client.AUTOMATION_HUB_CATALOG if entry.get("request_content_type") == "multipart/form-data" and entry.get("request_schema", {}).get("properties", {}).get("file", {}).get("format") == "binary")
+        item = client.QTreeWidgetItem(["POST upload"])
+        item.setData(0, client.Qt.ItemDataRole.UserRole, client._automation_entry_details(entry))
+        self.window._on_endpoint_selected(item, 0)
+        self.assertEqual("multipart", self.window.body_mode.currentData())
+        self.assertNotIn("file", json.loads(self.window.body_input.toPlainText()))
+        self.assertEqual("file", self.window.multipart_file_field.text())
+
+    def test_catalog_request_switches_from_legacy_product_to_oneapi(self):
+        self.window.api_type.addItem("OneAPI")
+        self.window.api_type.addItem("ZIA")
+        self.window.api_type.setCurrentText("ZIA")
+        entry = next(entry for entry in client.AUTOMATION_HUB_CATALOG if entry["product"] == "zcc" and entry["method"] == "GET")
+        item = client.QTreeWidgetItem(["GET ZCC"])
+        item.setData(0, client.Qt.ItemDataRole.UserRole, client._automation_entry_details(entry))
+        with patch.object(client, "ApiWorker") as worker:
+            self.window._on_endpoint_selected(item, 0)
+        worker.assert_not_called()
+        self.assertEqual("OneAPI", self.window._current_api_type())
+
+    def test_zero_based_pagination_stops_at_total_page_count(self):
+        worker = client.PaginatedApiWorker(
+            {"url": "https://example.test/items", "method": "GET"},
+            {"mode": "page", "position_param": "page", "size_param": "pageSize", "start": 0, "max_pages": 5},
+        )
+        emitted = []
+        worker.finished.connect(emitted.append)
+        responses = [{"items": [{"id": 1}], "page": 0, "totalPages": 2},
+                     {"items": [{"id": 2}], "page": 1, "totalPages": 2}]
+        with patch.object(worker, "_make_request", side_effect=responses) as request:
+            worker.run()
+        self.assertEqual(2, request.call_count)
+        self.assertTrue(emitted[0]["results"][0]["data"]["_pagination"]["complete"])
+
+    def test_undocumented_legacy_authentication_is_not_sent(self):
+        self.window.api_type.addItem("ZTW")
+        self.window.api_type.setCurrentText("ZTW")
+        with patch.object(client.QMessageBox, "information"), patch.object(self.window, "_send_request") as send:
+            self.window._authenticate_api()
+        send.assert_not_called()
+
+    def test_existing_query_and_overlapping_path_variable_names_are_preserved(self):
+        self.window.url_input.setText("https://example.test/items/:id/:id2?search=existing")
+        self.window._populate_path_variables(self.window.url_input.text())
+        self.window.variables_table.setItem(0, 1, client.QTableWidgetItem("first"))
+        self.window.variables_table.setItem(1, 1, client.QTableWidgetItem("second"))
+        self.window.method_combo.setCurrentText("● GET")
+        self.window.params_table.setItem(0, 0, client.QTableWidgetItem("pageSize"))
+        self.window.params_table.setItem(0, 1, client.QTableWidgetItem("50"))
+        with patch.object(client, "ApiWorker") as worker:
+            self.window._send_request()
+        request = worker.call_args.args[0][0]
+        parts = client.urllib.parse.urlsplit(request["url"])
+        self.assertEqual("/items/first/second", parts.path)
+        self.assertEqual({"search": ["existing"], "pageSize": ["50"]}, client.urllib.parse.parse_qs(parts.query))
+
+    def test_required_published_body_is_blocked_before_transport(self):
+        self.window.url_input.setText("https://example.test/resource")
+        self.window.method_combo.setCurrentText("● POST")
+        self.window.body_input.clear()
+        self.window._selected_endpoint_details = {"request_body_required": True}
+        with patch.object(client.QMessageBox, "warning") as warning, patch.object(client, "ApiWorker") as worker:
+            self.window._send_request()
+        worker.assert_not_called()
+        warning.assert_called_once()
+
+    def test_full_contract_view_reads_bundled_response_schema_without_network(self):
+        entry = next(entry for entry in client.AUTOMATION_HUB_CATALOG if entry["url"].endswith("/zcc/papi/public/v1/application-profiles") and entry["method"] == "GET")
+        self.window._selected_endpoint_details = client._automation_entry_details(entry)
+        with patch.object(client.QDialog, "exec"), patch.object(client, "ApiWorker") as worker:
+            self.window._show_published_contract()
+        worker.assert_not_called()
+        dialogs = self.window.findChildren(client.QDialog)
+        text = dialogs[-1].findChild(client.QPlainTextEdit).toPlainText()
+        self.assertIn('"onNetPolicy"', text)
+        self.assertIn('"forwardingProfileZpaActions"', text)
+
+    def test_everyday_presets_load_without_sending_and_allow_additional_fields(self):
+        self.window.api_type.addItem("OneAPI")
+        self.window.api_type.setCurrentText("OneAPI")
+        self.assertEqual(51, self.window.operation_preset_choice.count())
+        index = self.window.operation_preset_choice.findText("ZIdentity · Create user")
+        self.window.operation_preset_choice.setCurrentIndex(index)
+        with patch.object(client, "ApiWorker") as worker:
+            self.window._load_operation_preset()
+        worker.assert_not_called()
+        self.assertEqual("● POST", self.window.method_combo.currentText())
+        self.assertTrue(self.window.url_input.text().endswith("/ziam/admin/api/v1/users"))
+        original = json.loads(self.window.body_input.toPlainText())
+        self.assertIn("loginName", original)
+        self.assertEqual("", self.window._apply_request_field("body", "customAttrsInfo", '{"team":"support"}'))
+        updated = json.loads(self.window.body_input.toPlainText())
+        self.assertEqual({"team": "support"}, updated["customAttrsInfo"])
+        for key in original:
+            self.assertEqual(original[key], updated[key])
+
+    def test_request_field_editor_preserves_json_types_and_rejects_invalid_existing_body(self):
+        self.window.body_input.setPlainText('{"existing":{"id":123}}')
+        self.assertEqual("", self.window._apply_request_field("body", "enabled", "false"))
+        self.assertIs(False, json.loads(self.window.body_input.toPlainText())["enabled"])
+        self.assertEqual("", self.window._apply_request_field("body", "ids", "[1,2]"))
+        self.assertEqual([1, 2], json.loads(self.window.body_input.toPlainText())["ids"])
+        self.assertEqual({"id": 123}, json.loads(self.window.body_input.toPlainText())["existing"])
+        self.window.body_input.setPlainText('{"broken":')
+        self.assertTrue(self.window._apply_request_field("body", "name", "example"))
+        self.assertEqual('{"broken":', self.window.body_input.toPlainText())
+
+    def test_additional_query_fields_expand_table_and_update_existing_fields(self):
+        self.window.params_table.setRowCount(12)
+        for row in range(12):
+            self.window.params_table.setItem(row, 0, client.QTableWidgetItem(f"key{row}"))
+        self.assertEqual("", self.window._apply_request_field("query", "extra", "value"))
+        self.assertEqual(13, self.window.params_table.rowCount())
+        self.assertEqual("", self.window._apply_request_field("query", "extra", "updated"))
+        self.assertEqual(13, self.window.params_table.rowCount())
+        self.assertEqual("updated", self.window.params_table.item(12, 1).text())
+
+    def test_preset_keeps_matching_legacy_transport_and_blocks_empty_required_values(self):
+        self.window.api_type.addItem("ZIA")
+        self.window.api_type.setCurrentText("ZIA")
+        self.window.operation_preset_choice.setCurrentIndex(self.window.operation_preset_choice.findText("ZIA · Create user"))
+        self.window._load_operation_preset()
+        self.assertEqual("ZIA", self.window._current_api_type())
+        self.assertEqual("/api/v1/users", client.urllib.parse.urlsplit(self.window.url_input.text()).path)
+        with patch.object(client.QMessageBox, "warning") as warning, patch.object(client, "ApiWorker") as worker:
+            self.window._send_request()
+        worker.assert_not_called()
+        self.assertIn("password", warning.call_args.args[2])
+
+    def test_authentication_clears_previous_preset_contract_and_fields(self):
+        self.window._selected_endpoint_details = {"request_body_required": True, "request_schema": {"required": ["name"]}}
+        self.window._populate_path_variables("https://example.test/items/{id}")
+        self.window.params_table.setItem(0, 0, client.QTableWidgetItem("old-filter"))
+        self.window.url_input.setText("https://tenant.zslogin.net/oauth2/v1/token")
+        with patch.object(self.window, "_send_request"):
+            self.window._submit_sensitive_auth_request("client_id=value&client_secret=secret", "form")
+        self.assertIsNone(self.window._selected_endpoint_details)
+        self.assertEqual(0, self.window.variables_table.rowCount())
+        self.assertFalse(self.window._table_values(self.window.params_table))
+        self.assertEqual("application/x-www-form-urlencoded", self.window.headers_table.item(0, 1).text())
 
 
 if __name__ == "__main__":

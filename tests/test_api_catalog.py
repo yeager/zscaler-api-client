@@ -172,12 +172,12 @@ class ApiCatalogTests(unittest.TestCase):
         # high floor without treating a one-operation documentation-format
         # change as an application regression.
         self.assertGreaterEqual(sum(bool(entry.get("pagination")) for entry in catalog), 115)
-        self.assertTrue(all("documentation_updated_at" in entry for entry in catalog))
+        self.assertTrue(all(entry.get("documentation_source") == "published-openapi" for entry in catalog))
 
     def test_bundled_graphql_catalog_covers_all_documented_queries_and_types(self):
         catalog = json.loads((ROOT / "data" / "zscaler_graphql_catalog.json").read_text(encoding="utf-8"))
         self.assertGreaterEqual(len(catalog), 100)
-        self.assertEqual(28, sum(entry["kind"] == "query" for entry in catalog))
+        self.assertGreaterEqual(sum(entry["kind"] == "query" for entry in catalog), 128)
         self.assertGreaterEqual(sum(entry["kind"] == "type" for entry in catalog), 75)
         self.assertGreaterEqual(sum(bool(entry["query"]) for entry in catalog), 20)
         self.assertTrue(all(entry["endpoint"] == "https://api.zsapi.net/zins/graphql" for entry in catalog))

@@ -1,0 +1,398 @@
+[
+  {
+    "id": "zia-01",
+    "label": "ZIA \u00b7 List users",
+    "method": "GET",
+    "url": "https://api.zsapi.net/zia/api/v1/users",
+    "body_fields": []
+  },
+  {
+    "id": "zia-02",
+    "label": "ZIA \u00b7 Get user",
+    "method": "GET",
+    "url": "https://api.zsapi.net/zia/api/v1/users/{userId}",
+    "body_fields": []
+  },
+  {
+    "id": "zia-03",
+    "label": "ZIA \u00b7 Create user",
+    "method": "POST",
+    "url": "https://api.zsapi.net/zia/api/v1/users",
+    "body_fields": [
+      "name",
+      "email",
+      "department",
+      "groups",
+      "password",
+      "comments"
+    ]
+  },
+  {
+    "id": "zia-04",
+    "label": "ZIA \u00b7 Update user",
+    "method": "PUT",
+    "url": "https://api.zsapi.net/zia/api/v1/users/{userId}",
+    "body_fields": [
+      "name",
+      "email",
+      "department",
+      "groups",
+      "password"
+    ]
+  },
+  {
+    "id": "zia-05",
+    "label": "ZIA \u00b7 List groups",
+    "method": "GET",
+    "url": "https://api.zsapi.net/zia/api/v1/groups",
+    "body_fields": []
+  },
+  {
+    "id": "zia-06",
+    "label": "ZIA \u00b7 Get group",
+    "method": "GET",
+    "url": "https://api.zsapi.net/zia/api/v1/groups/{groupId}",
+    "body_fields": []
+  },
+  {
+    "id": "zia-07",
+    "label": "ZIA \u00b7 Create group",
+    "method": "POST",
+    "url": "https://api.zsapi.net/zia/api/v1/groups",
+    "body_fields": [
+      "name",
+      "comments"
+    ]
+  },
+  {
+    "id": "zia-08",
+    "label": "ZIA \u00b7 List departments",
+    "method": "GET",
+    "url": "https://api.zsapi.net/zia/api/v1/departments",
+    "body_fields": []
+  },
+  {
+    "id": "zia-09",
+    "label": "ZIA \u00b7 Get department",
+    "method": "GET",
+    "url": "https://api.zsapi.net/zia/api/v1/departments/{id}",
+    "body_fields": []
+  },
+  {
+    "id": "zia-10",
+    "label": "ZIA \u00b7 List locations",
+    "method": "GET",
+    "url": "https://api.zsapi.net/zia/api/v1/locations",
+    "body_fields": []
+  },
+  {
+    "id": "zia-11",
+    "label": "ZIA \u00b7 Get location",
+    "method": "GET",
+    "url": "https://api.zsapi.net/zia/api/v1/locations/{locationId}",
+    "body_fields": []
+  },
+  {
+    "id": "zia-12",
+    "label": "ZIA \u00b7 Create location",
+    "method": "POST",
+    "url": "https://api.zsapi.net/zia/api/v1/locations",
+    "body_fields": [
+      "name",
+      "description",
+      "country",
+      "ipAddresses"
+    ]
+  },
+  {
+    "id": "zia-13",
+    "label": "ZIA \u00b7 List URL categories",
+    "method": "GET",
+    "url": "https://api.zsapi.net/zia/api/v1/urlCategories",
+    "body_fields": []
+  },
+  {
+    "id": "zia-14",
+    "label": "ZIA \u00b7 Get URL category",
+    "method": "GET",
+    "url": "https://api.zsapi.net/zia/api/v1/urlCategories/{categoryId}",
+    "body_fields": []
+  },
+  {
+    "id": "zia-15",
+    "label": "ZIA \u00b7 Create URL category",
+    "method": "POST",
+    "url": "https://api.zsapi.net/zia/api/v1/urlCategories",
+    "body_fields": [
+      "configuredName",
+      "urls",
+      "description"
+    ]
+  },
+  {
+    "id": "zia-16",
+    "label": "ZIA \u00b7 List firewall filtering rules",
+    "method": "GET",
+    "url": "https://api.zsapi.net/zia/api/v1/firewallFilteringRules",
+    "body_fields": []
+  },
+  {
+    "id": "zpa-17",
+    "label": "ZPA \u00b7 List application segments",
+    "method": "GET",
+    "url": "https://api.zsapi.net/zpa/mgmtconfig/v1/admin/customers/{customerId}/application",
+    "body_fields": []
+  },
+  {
+    "id": "zpa-18",
+    "label": "ZPA \u00b7 Get application segment",
+    "method": "GET",
+    "url": "https://api.zsapi.net/zpa/mgmtconfig/v1/admin/customers/{customerId}/application/{applicationId}",
+    "body_fields": []
+  },
+  {
+    "id": "zpa-19",
+    "label": "ZPA \u00b7 Create application segment",
+    "method": "POST",
+    "url": "https://api.zsapi.net/zpa/mgmtconfig/v1/admin/customers/{customerId}/application",
+    "body_fields": [
+      "name",
+      "description",
+      "domainNames",
+      "tcpPortRanges",
+      "segmentGroupId",
+      "serverGroups"
+    ]
+  },
+  {
+    "id": "zpa-20",
+    "label": "ZPA \u00b7 List segment groups",
+    "method": "GET",
+    "url": "https://api.zsapi.net/zpa/mgmtconfig/v1/admin/customers/{customerId}/segmentGroup",
+    "body_fields": []
+  },
+  {
+    "id": "zpa-21",
+    "label": "ZPA \u00b7 Get segment group",
+    "method": "GET",
+    "url": "https://api.zsapi.net/zpa/mgmtconfig/v1/admin/customers/{customerId}/segmentGroup/{segmentGroupId}",
+    "body_fields": []
+  },
+  {
+    "id": "zpa-22",
+    "label": "ZPA \u00b7 Create segment group",
+    "method": "POST",
+    "url": "https://api.zsapi.net/zpa/mgmtconfig/v1/admin/customers/{customerId}/segmentGroup",
+    "body_fields": [
+      "name",
+      "description"
+    ]
+  },
+  {
+    "id": "zpa-23",
+    "label": "ZPA \u00b7 List server groups",
+    "method": "GET",
+    "url": "https://api.zsapi.net/zpa/mgmtconfig/v1/admin/customers/{customerId}/serverGroup",
+    "body_fields": []
+  },
+  {
+    "id": "zpa-24",
+    "label": "ZPA \u00b7 Get server group",
+    "method": "GET",
+    "url": "https://api.zsapi.net/zpa/mgmtconfig/v1/admin/customers/{customerId}/serverGroup/{groupId}",
+    "body_fields": []
+  },
+  {
+    "id": "zpa-25",
+    "label": "ZPA \u00b7 List connector groups",
+    "method": "GET",
+    "url": "https://api.zsapi.net/zpa/mgmtconfig/v1/admin/customers/{customerId}/appConnectorGroup",
+    "body_fields": []
+  },
+  {
+    "id": "zpa-26",
+    "label": "ZPA \u00b7 List app connectors",
+    "method": "GET",
+    "url": "https://api.zsapi.net/zpa/mgmtconfig/v1/admin/customers/{customerId}/connector",
+    "body_fields": []
+  },
+  {
+    "id": "zcc-27",
+    "label": "ZCC \u00b7 List enrolled devices",
+    "method": "GET",
+    "url": "https://api.zsapi.net/zcc/papi/public/v1/getDevices",
+    "body_fields": []
+  },
+  {
+    "id": "zcc-28",
+    "label": "ZCC \u00b7 Get enrolled device details",
+    "method": "GET",
+    "url": "https://api.zsapi.net/zcc/papi/public/v1/getDeviceDetails",
+    "body_fields": []
+  },
+  {
+    "id": "zcc-29",
+    "label": "ZCC \u00b7 List app profiles",
+    "method": "GET",
+    "url": "https://api.zsapi.net/zcc/papi/public/v1/application-profiles",
+    "body_fields": []
+  },
+  {
+    "id": "zcc-30",
+    "label": "ZCC \u00b7 Get app profile",
+    "method": "GET",
+    "url": "https://api.zsapi.net/zcc/papi/public/v1/application-profiles/{profileId}",
+    "body_fields": []
+  },
+  {
+    "id": "zcc-31",
+    "label": "ZCC \u00b7 List trusted networks",
+    "method": "GET",
+    "url": "https://api.zsapi.net/zcc/papi/public/v1/webTrustedNetwork/listByCompany",
+    "body_fields": []
+  },
+  {
+    "id": "zcc-32",
+    "label": "ZCC \u00b7 List bypass applications",
+    "method": "GET",
+    "url": "https://api.zsapi.net/zcc/papi/public/v1/webAppService/listByCompany",
+    "body_fields": []
+  },
+  {
+    "id": "zcc-33",
+    "label": "ZCC \u00b7 List admin users",
+    "method": "GET",
+    "url": "https://api.zsapi.net/zcc/papi/public/v1/getAdminUsers",
+    "body_fields": []
+  },
+  {
+    "id": "zcc-34",
+    "label": "ZCC \u00b7 List forwarding profiles",
+    "method": "GET",
+    "url": "https://api.zsapi.net/zcc/papi/public/v1/webForwardingProfile/listByCompany",
+    "body_fields": []
+  },
+  {
+    "id": "zcc-35",
+    "label": "ZCC \u00b7 List custom IP-based applications",
+    "method": "GET",
+    "url": "https://api.zsapi.net/zcc/papi/public/v1/custom-ip-based-apps",
+    "body_fields": []
+  },
+  {
+    "id": "zdx-36",
+    "label": "ZDX \u00b7 List users",
+    "method": "GET",
+    "url": "https://api.zsapi.net/zdx/v1/users",
+    "body_fields": []
+  },
+  {
+    "id": "zdx-37",
+    "label": "ZDX \u00b7 Get user experience",
+    "method": "GET",
+    "url": "https://api.zsapi.net/zdx/v1/users/{id}",
+    "body_fields": []
+  },
+  {
+    "id": "zdx-38",
+    "label": "ZDX \u00b7 List devices",
+    "method": "GET",
+    "url": "https://api.zsapi.net/zdx/v1/devices",
+    "body_fields": []
+  },
+  {
+    "id": "zdx-39",
+    "label": "ZDX \u00b7 Get device experience",
+    "method": "GET",
+    "url": "https://api.zsapi.net/zdx/v1/devices/{id}",
+    "body_fields": []
+  },
+  {
+    "id": "zdx-40",
+    "label": "ZDX \u00b7 List monitored applications",
+    "method": "GET",
+    "url": "https://api.zsapi.net/zdx/v1/apps",
+    "body_fields": []
+  },
+  {
+    "id": "zdx-41",
+    "label": "ZDX \u00b7 Get application experience",
+    "method": "GET",
+    "url": "https://api.zsapi.net/zdx/v1/apps/{id}",
+    "body_fields": []
+  },
+  {
+    "id": "zdx-42",
+    "label": "ZDX \u00b7 List ongoing alerts",
+    "method": "GET",
+    "url": "https://api.zsapi.net/zdx/v1/alerts/ongoing",
+    "body_fields": []
+  },
+  {
+    "id": "zdx-43",
+    "label": "ZDX \u00b7 Get alert",
+    "method": "GET",
+    "url": "https://api.zsapi.net/zdx/v1/alerts/{id}",
+    "body_fields": []
+  },
+  {
+    "id": "zidentity-44",
+    "label": "ZIdentity \u00b7 List users",
+    "method": "GET",
+    "url": "https://api.zsapi.net/ziam/admin/api/v1/users",
+    "body_fields": []
+  },
+  {
+    "id": "zidentity-45",
+    "label": "ZIdentity \u00b7 Get user",
+    "method": "GET",
+    "url": "https://api.zsapi.net/ziam/admin/api/v1/users/{id}",
+    "body_fields": []
+  },
+  {
+    "id": "zidentity-46",
+    "label": "ZIdentity \u00b7 Create user",
+    "method": "POST",
+    "url": "https://api.zsapi.net/ziam/admin/api/v1/users",
+    "body_fields": [
+      "loginName",
+      "displayName",
+      "firstName",
+      "lastName",
+      "primaryEmail",
+      "department",
+      "status"
+    ]
+  },
+  {
+    "id": "zidentity-47",
+    "label": "ZIdentity \u00b7 List groups",
+    "method": "GET",
+    "url": "https://api.zsapi.net/ziam/admin/api/v1/groups",
+    "body_fields": []
+  },
+  {
+    "id": "zidentity-48",
+    "label": "ZIdentity \u00b7 Get group",
+    "method": "GET",
+    "url": "https://api.zsapi.net/ziam/admin/api/v1/groups/{id}",
+    "body_fields": []
+  },
+  {
+    "id": "zidentity-49",
+    "label": "ZIdentity \u00b7 Create group",
+    "method": "POST",
+    "url": "https://api.zsapi.net/ziam/admin/api/v1/groups",
+    "body_fields": [
+      "name",
+      "description"
+    ]
+  },
+  {
+    "id": "zidentity-50",
+    "label": "ZIdentity \u00b7 List group members",
+    "method": "GET",
+    "url": "https://api.zsapi.net/ziam/admin/api/v1/groups/{id}/users",
+    "body_fields": []
+  }
+]

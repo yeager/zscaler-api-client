@@ -3,7 +3,6 @@
 
 import json
 import re
-import sys
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -252,39 +251,104 @@ def category_from(document: dict) -> str:
     return "Other"
 
 
-def main() -> int:
-    first = fetch_page(1)
-    found = int(first.get("found", 0))
-    pages = (found + int(QUERY["per_page"]) - 1) // int(QUERY["per_page"])
-    documents = [hit["document"] for hit in first.get("hits", [])]
-    for page in range(2, pages + 1):
-        documents.extend(hit["document"] for hit in fetch_page(page).get("hits", []))
-
-    candidates = [endpoint for doc in documents if (endpoint := endpoint_from(doc))]
+def build_catalogs(documents: list) -> tuple[list, list]:
+    """Validate the complete published snapshot before either catalog is written."""
+    try:
+        from .automation_hub_source import endpoint_from_operation, graphql_from_chunk, operation_from
+    except ImportError:
+        from automation_hub_source import endpoint_from_operation, graphql_from_chunk, operation_from
     endpoints_by_operation = {}
-    for endpoint in candidates:
-        key = (endpoint["method"], endpoint["url"])
-        current = endpoints_by_operation.get(key)
-        if current is None or len(endpoint["name"]) > len(current["name"]):
+    graphql_entries = []
+    for metadata, chunk in documents:
+        operation = operation_from(metadata)
+        if operation is not None:
+            endpoint = endpoint_from_operation(metadata, operation)
+            key = endpoint["method"], endpoint["url"]
+            previous = endpoints_by_operation.get(key)
+            if previous is not None and previous != endpoint:
+                raise ValueError(f"Conflicting published contracts for {key}")
             endpoints_by_operation[key] = endpoint
-    endpoints = list(endpoints_by_operation.values())
-    endpoints.sort(key=lambda item: (item["product"], item["category"], item["name"], item["method"]))
-    output = Path(__file__).resolve().parents[1] / "data" / "zscaler_api_catalog.json"
-    output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_text(json.dumps(endpoints, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    print(f"Wrote {len(endpoints)} endpoints from {len(documents)} API reference pages to {output}")
-    if len(endpoints) < 1000:
-        print("Refusing an unexpectedly incomplete catalog", file=sys.stderr)
-        return 1
-    graphql_entries = [entry for document in documents if (entry := graphql_entry_from(document))]
+        elif "/api-reference/" in metadata["source"]:
+            raise ValueError(f"Operation has no published contract: {metadata['source']}")
+        elif entry := graphql_from_chunk(metadata, chunk):
+            graphql_entries.append(entry)
+    endpoints = sorted(endpoints_by_operation.values(), key=lambda item: (item["product"], item["category"], item["name"], item["method"]))
     graphql_entries.sort(key=lambda item: (item["kind"], item["domain"], item["name"]))
-    graphql_output = output.with_name("zscaler_graphql_catalog.json")
-    graphql_output.write_text(json.dumps(graphql_entries, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-    executable_queries = sum(bool(entry["query"]) for entry in graphql_entries if entry["kind"] == "query")
-    print(f"Wrote {len(graphql_entries)} ZInsights GraphQL entries ({executable_queries} documented query examples) to {graphql_output}")
-    if len(graphql_entries) < 100 or sum(entry["kind"] == "query" for entry in graphql_entries) < 28:
-        print("Refusing an unexpectedly incomplete GraphQL catalog", file=sys.stderr)
-        return 1
+    products = {endpoint["product"] for endpoint in endpoints}
+    if len(endpoints) < 1000 or not {"zia", "zpa", "zdx", "zcc", "zid", "zcloudconnector", "easm"} <= products:
+        raise ValueError("Refusing an unexpectedly incomplete REST catalog")
+    queries = [entry for entry in graphql_entries if entry["kind"] == "query"]
+    if len(graphql_entries) < 100 or len(queries) < 28 or not all(entry["query"] for entry in queries):
+        raise ValueError("Refusing an unexpectedly incomplete GraphQL catalog")
+    return endpoints, graphql_entries
+
+
+def write_catalogs(documents: list, output_dir: Path) -> tuple[int, int]:
+    endpoints, graphql_entries = build_catalogs(documents)
+    presets_path = Path(__file__).resolve().parents[1] / "data/zscaler_operation_presets.json"
+    if presets_path.exists():
+        presets = json.loads(presets_path.read_text(encoding="utf-8"))
+        operations = {(entry["method"], entry["url"]): entry for entry in endpoints}
+        if not 1 <= len(presets) <= 50 or len({preset["id"] for preset in presets}) != len(presets):
+            raise ValueError("Invalid everyday-operation preset catalog")
+        for preset in presets:
+            entry = operations.get((preset["method"], preset["url"]))
+            if entry is None or not set(preset.get("body_fields", [])) <= entry.get("request_schema", {}).get("properties", {}).keys():
+                raise ValueError(f"Preset no longer matches a published operation: {preset['id']}")
+    import hashlib
+    import io
+    import zipfile
+    try:
+        from .automation_hub_source import ORIGIN, operation_from
+    except ImportError:
+        from automation_hub_source import ORIGIN, operation_from
+    archive = io.BytesIO()
+    with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as contracts:
+        for metadata, _ in sorted(documents, key=lambda item: item[0]["permalink"]):
+            operation = operation_from(metadata)
+            if operation is None:
+                continue
+            key = hashlib.sha256((ORIGIN + metadata["permalink"]).encode()).hexdigest()
+            entry = zipfile.ZipInfo(key + ".json", date_time=(1980, 1, 1, 0, 0, 0))
+            entry.compress_type = zipfile.ZIP_DEFLATED
+            contracts.writestr(entry, json.dumps(operation, ensure_ascii=False, sort_keys=True).encode("utf-8"))
+    # Serialize both before touching existing files. Staging and replacement
+    # prevent truncated JSON if writing is interrupted.
+    payloads = {
+        "zscaler_api_catalog.json": (json.dumps(endpoints, indent=2, ensure_ascii=False) + "\n").encode("utf-8"),
+        "zscaler_graphql_catalog.json": (json.dumps(graphql_entries, indent=2, ensure_ascii=False) + "\n").encode("utf-8"),
+        "zscaler_api_contracts.zip": archive.getvalue(),
+    }
+    import tempfile
+    staged = []
+    output_dir.mkdir(parents=True, exist_ok=True)
+    try:
+        for name, payload in payloads.items():
+            with tempfile.NamedTemporaryFile(mode="wb", dir=output_dir, delete=False) as handle:
+                staged.append((Path(handle.name), output_dir / name))
+                handle.write(payload)
+        for temporary, destination in staged:
+            temporary.chmod(0o644)
+            temporary.replace(destination)
+    finally:
+        for temporary, _ in staged:
+            temporary.unlink(missing_ok=True)
+    return len(endpoints), len(graphql_entries)
+
+
+def main() -> int:
+    import argparse
+    try:
+        from .automation_hub_source import published_documents
+    except ImportError:
+        from automation_hub_source import published_documents
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--cache-dir", type=Path, help="Cache content-hashed public documentation assets")
+    arguments = parser.parse_args()
+    documents = published_documents(arguments.cache_dir)
+    output = Path(__file__).resolve().parents[1] / "data"
+    rest_count, graphql_count = write_catalogs(documents, output)
+    print(f"Wrote {rest_count} REST operations and {graphql_count} GraphQL entries from {len(documents)} published documentation pages")
     return 0
 
 
