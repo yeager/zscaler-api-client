@@ -7,10 +7,11 @@ tenant or the bundled catalog-only mode.
 ## Before opening the application
 
 1. Download the archive and verify its SHA-256 value against `SHA256SUMS`.
-2. Verify the GitHub build attestation:
+2. Verify the GitHub SPDX SBOM attestation with a current GitHub CLI:
 
    ```bash
-   gh attestation verify ARCHIVE -R yeager/zscaler-api-client
+   gh attestation verify ARCHIVE -R yeager/zscaler-api-client \
+     --predicate-type https://spdx.dev/Document/v2.3
    ```
 
 3. Keep the matching `*.spdx.json` SBOM with the test record.
