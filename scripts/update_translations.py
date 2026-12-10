@@ -1,9 +1,5 @@
 #!/usr/bin/env python3
-"""Generate reviewable machine-translation Qt catalogs for ZS API Client.
-
-The command intentionally requires an explicit contact address for the
-translation provider and never stores it in the repository.
-"""
+"""Generate reviewable Qt translations from public English UI source text."""
 
 from __future__ import annotations
 
@@ -25,10 +21,15 @@ TRANSLATIONS = ROOT / "translations"
 PROVIDER_URL = "https://api.mymemory.translated.net/get"
 GOOGLE_TRANSLATE_URL = "https://clients5.google.com/translate_a/t"
 GOOGLE_BATCH_SEPARATOR = "\n__ZS_API_CLIENT_TRANSLATION_SEPARATOR_{index:04d}__\n"
-# HTML-rich help text is kept as its English source fallback by the batch
-# translator. Translating markup through a public endpoint risks malformed Qt
-# rich text. For ordinary UI text, preserve runtime values and Qt placeholders.
-PROTECTED = re.compile(r"&[A-Za-z0-9#]+;|\{[^}]+\}|%\d+|%n")
+# Protect markup and runtime values. If provider markers are not preserved,
+# translate plain text fragments and reconstruct the original markup locally.
+PROTECTED = re.compile(
+    r"<code\b[^>]*>.*?</code>|<[^>]+>|https?://[^\s<>]+|"
+    r"&[A-Za-z0-9#]+;|\{[^}]+\}|%\d+|%n|"
+    r"\b(?:Zscaler|ZIdentity|OneAPI|ZIA|ZPA|ZCC|ZDX|ZTW|ZWA|EASM|"
+    r"JSON|GraphQL|PAC|HTTPS|HTTP|OAuth|MCP|CSV|XLSX|SHA-256)\b",
+    re.DOTALL,
+)
 SWEDISH_REVIEW = {
     "Operation:": "Åtgärd:", "API Error Codes Reference": "Referens för API-felkoder", "Code": "Kod", "Name": "Namn", "Description": "Beskrivning", "Close": "Stäng", "Status": "Status", "Auth": "Autentisering", "Variable": "Variabel", "Path Variables": "Sökvägsvariabler", "Pretty": "Formatera", "Console": "Konsol", "API Explorer": "API-utforskaren", "Product": "Produkt", "Request Builder": "Begärandebyggare", "Missing Path Variables": "Saknade sökvägsvariabler", "Batch": "Batch", "Proxy": "Proxy", "System": "System", "Settings Validation": "Inställningsvalidering", "Save Anyway": "Spara ändå", "Go Back": "Gå tillbaka", "Getting Started Wizard": "Kom igång-guiden", "Back": "Tillbaka", "Open full settings": "Öppna fullständiga inställningar", "Continue": "Fortsätt", "Vanity domain": "Vanity-domän", "Client ID": "Klient-ID", "Client secret": "Klienthemlighet", "Cloud": "Moln", "ZPA customer ID": "ZPA-kund-ID", "Just explore the API catalog": "Utforska bara API-katalogen", "Authenticate immediately after finishing": "Autentisera direkt när du är klar", "Finish": "Slutför", "Language": "Språk", "System default": "Systemstandard", "Application language:": "Programspråk:", "System default follows your operating system language. Restart after saving to apply a change.": "Systemstandard följer operativsystemets språk. Starta om efter sparning för att tillämpa ändringen.", "Basic": "Grundläggande", "Advanced": "Avancerat", "Interface mode:": "Gränssnittsläge:", "Setup mode:": "Installationsläge:", "Export response": "Exportera svar", "Export AI result": "Exportera AI-resultat", "No chart data is available to export.": "Det finns inga diagramdata att exportera.", "Masked cURL command copied to clipboard": "Maskerat cURL-kommando kopierat till urklipp",
     "Common error codes and their meanings for each API.": "Vanliga felkoder och deras betydelse för varje API.", "Toggle pretty-print JSON (Ctrl+P)": "Växla formaterad JSON (Ctrl+P)", "Authenticate with selected API (Ctrl+Shift+A)": "Autentisera med valt API (Ctrl+Shift+A)", "🔍 Filter endpoints...": "🔍 Filtrera slutpunkter...", "Send request (Ctrl+Return)": "Skicka begäran (Ctrl+Retur)", "Copy request as cURL command (Ctrl+Shift+C)": "Kopiera begäran som cURL-kommando (Ctrl+Skift+C)", "Enter values for: {names}": "Ange värden för: {names}", "OneAPI authenticated successfully": "OneAPI har autentiserats", "OneAPI credentials not configured. Please go to Settings.": "OneAPI-autentiseringsuppgifter är inte konfigurerade. Gå till Inställningar.", "{count} operations · {groups} groups": "{count} åtgärder · {groups} grupper", "{count} matching operations": "{count} matchande åtgärder", "{count} operations": "{count} åtgärder", "Step {current} of {total}": "Steg {current} av {total}",
@@ -40,8 +41,8 @@ SWEDISH_REVIEW.update({
     "&Operations": "&Åtgärder", "Operations &Center...": "&Åtgärdscenter...", "Environment &Profiles...": "&Miljöprofiler...",
     "Create new profile…": "Skapa ny profil…", "Environment profiles": "Miljöprofiler", "Profile:": "Profil:", "New profile name:": "Nytt profilnamn:", "Environment profile active: ": "Aktiv miljöprofil: ",
     "Operations Center": "Åtgärdscenter", "Refresh dashboard": "Uppdatera instrumentpanel", "Dashboard": "Instrumentpanel", "Previous policy JSON": "Föregående policy-JSON", "Proposed policy JSON": "Föreslagen policy-JSON", "Compare policies": "Jämför policyer", "Policy diff": "Policyjämförelse",
-    "Rules JSON: [{\"name\": \"Allow staff\", \"conditions\": {\"group\": \"staff\"}, \"action\": \"allow\"}]": "Regel-JSON: [{\"name\": \"Tillåt personal\", \"conditions\": {\"group\": \"personal\"}, \"action\": \"allow\"}]",
-    "Request context JSON: {\"group\": \"staff\"}": "Begärandekontext-JSON: {\"group\": \"personal\"}", "Simulate policy (local only)": "Simulera policy (endast lokalt)", "Simulation": "Simulering",
+    "Rules JSON: [{\"name\": \"Allow staff\", \"conditions\": {\"group\": \"staff\"}, \"action\": \"allow\"}]": "Regel-JSON: [{\"name\": \"Allow staff\", \"conditions\": {\"group\": \"staff\"}, \"action\": \"allow\"}]",
+    "Request context JSON: {\"group\": \"staff\"}": "Begärandekontext-JSON: {\"group\": \"staff\"}", "Simulate policy (local only)": "Simulera policy (endast lokalt)", "Simulation": "Simulering",
     "CSV data, e.g. name,email\nAda,ada@example.com": "CSV-data, t.ex. namn,e-post\nAda,ada@example.com", "Required columns (comma separated)": "Obligatoriska kolumner (kommaseparerade)", "Validate bulk import": "Validera massimport", "Bulk operations": "Massåtgärder", "Refresh audit trail": "Uppdatera revisionsspår", "Schedule report": "Schemalägg rapport", "Create redacted support bundle": "Skapa maskerat supportpaket", "Audit & automation": "Revision och automatisering",
     "Invalid JSON: ": "Ogiltig JSON: ", "Metrics are local and contain no credentials.": "Mätvärden är lokala och innehåller inga autentiseringsuppgifter.", "Scheduled report": "Schemalagd rapport", "Report name and cadence:": "Rapportnamn och intervall:", "Report name:": "Rapportnamn:", "Report cadence:": "Rapportintervall:", "Hourly": "Varje timme", "Daily": "Dagligen", "Weekly": "Varje vecka", "Choose report output folder": "Välj utdatakatalog för rapporter", "Scheduled report saved. Reports run locally while the application is open.": "Den schemalagda rapporten sparades. Rapporter körs lokalt medan programmet är öppet.", "Save support bundle": "Spara supportpaket", "Support bundle": "Supportpaket", "A redacted support bundle was created.": "Ett maskerat supportpaket skapades.",
     "Administrator": "Administratör", "Analyst": "Analytiker", "Read only": "Endast läsning", "Local role:": "Lokal roll:", "Alert threshold (errors):": "Larmgräns (fel):", "Webhook endpoint (disabled until approved):": "Webhook-slutpunkt (inaktiverad tills godkänd):", "Optional local automation script; never runs without approval": "Valfritt lokalt automationsskript; körs aldrig utan godkännande", "Local automation:": "Lokal automatisering:", "Save governance settings": "Spara styrningsinställningar", "Read-only mode blocks write requests. Webhooks and local automation are saved only; this app will ask before any execution.": "Skrivskyddat läge blockerar skrivbegäranden. Webhooks och lokal automatisering sparas bara; programmet frågar före körning.", "Governance": "Styrning", "Alert threshold must be a positive integer.": "Larmgränsen måste vara ett positivt heltal.", "Governance settings saved.": "Styrningsinställningar sparades.", "Read-only mode blocks write requests. Change the local role in Operations Center to continue.": "Skrivskyddat läge blockerar skrivbegäranden. Ändra den lokala rollen i Åtgärdscenter för att fortsätta.",
@@ -568,26 +569,157 @@ SWEDISH_REVIEW.update({
 })
 
 
+SWEDISH_REVIEW.update({
+    "ZCC App Profiles": "ZCC-app-profiler",
+    "ZCC App Profiles...": "ZCC-app-profiler...",
+    "ZCC Profiles": "ZCC-profiler",
+    "ZCC legacy": "ZCC (äldre API)",
+    "Select an app profile to inspect its forwarding configuration and all ZIA/ZPA actions. This view reads configuration; it does not change policy or show a device's runtime state.": "Välj en app-profil för att granska dess vidarebefordringskonfiguration och alla åtgärder för ZIA/ZPA. Vyn läser konfigurationen; den ändrar inte policyer och visar inte en enhets aktuella drifttillstånd.",
+    "Search app profiles by name": "Sök efter app-profiler med namn",
+    "Specify app-profile page": "Ange sida för app-profiler",
+    "Specify forwarding-profile page": "Ange sida för vidarebefordringsprofiler",
+    "Leave unchecked to use the server's default page. Specify a page only when you know your tenant's page numbering.": "Lämna omarkerat för att använda serverns standardsida. Ange en sida endast om du känner till miljöns sidnumrering.",
+    "Load app profiles": "Läs in app-profiler",
+    "Refresh forwarding profiles": "Uppdatera vidarebefordringsprofiler",
+    "Cancel request": "Avbryt begäran",
+    "App profile": "App-profil",
+    "Linked forwarding profile": "Kopplad vidarebefordringsprofil",
+    "Configuration source": "Konfigurationskälla",
+    "Load app profiles to begin.": "Läs in app-profiler för att börja.",
+    "ZIA settings": "ZIA-inställningar",
+    "ZPA settings": "ZPA-inställningar",
+    "Network and trusted-network settings": "Inställningar för nätverk och betrodda nätverk",
+    "App profile details": "App-profilens detaljer",
+    "Authenticate with OneAPI or ZCC in the main window before loading profiles. Only the requested pages are loaded.": "Autentisera med OneAPI eller ZCC i huvudfönstret innan du läser in profiler. Endast de begärda sidorna läses in.",
+    "Connection or environment changed. Reload profiles.": "Anslutningen eller miljön har ändrats. Läs in profilerna igen.",
+    "No profile data is retained after a session or environment change.": "Inga profildata behålls när session eller miljö byts.",
+    "Cancellation requested; waiting for the current read to finish.": "Avbrott begärt; väntar på att den pågående läsningen ska avslutas.",
+    "Configure a valid HTTPS API host in Settings before loading profiles.": "Konfigurera en giltig API-värd med HTTPS i Inställningar innan du läser in profiler.",
+    "Authenticate with the selected connection in the main window, then load profiles again.": "Autentisera med den valda anslutningen i huvudfönstret och läs sedan in profilerna igen.",
+    "Loading profile pages…": "Läser in profilsidor…",
+    "Profile read failed: {error}": "Det gick inte att läsa profiler: {error}",
+    "The response does not contain a recognized profile collection. Inspect it in API Explorer.": "Svaret innehåller ingen igenkänd profilsamling. Granska det i API-utforskaren.",
+    "Loaded {apps} app profile(s) and {forwarding} forwarding profile(s) from the requested pages. Other pages may contain more profiles.": "Läste in {apps} app-profil(er) och {forwarding} vidarebefordringsprofil(er) från de begärda sidorna. Fler profiler kan finnas på andra sidor.",
+    "Read cancelled; displayed results may be incomplete.": "Läsningen avbröts; de visade resultaten kan vara ofullständiga.",
+    "Embedded in app profile": "Inbäddad i app-profilen",
+    "Forwarding profile inventory": "Profilinventarium",
+    "Forwarding profile matched by its exact ID.": "Vidarebefordringsprofilen matchades med exakt ID.",
+    "Embedded forwarding configuration. This ID was not found on the loaded inventory page.": "Inbäddad vidarebefordringskonfiguration. Detta ID hittades inte på den inlästa inventariesidan.",
+    "The referenced forwarding profile was not found on the loaded inventory page. Load another forwarding-profile page to continue.": "Den refererade vidarebefordringsprofilen hittades inte på den inlästa inventariesidan. Läs in en annan sida med vidarebefordringsprofiler för att fortsätta.",
+    "Embedded forwarding configuration has no ID; no inventory match was inferred.": "Den inbäddade vidarebefordringskonfigurationen saknar ID; ingen matchning mot inventariet har antagits.",
+    "Multiple inventory profiles share this ID. No inventory configuration was selected.": "Flera profiler i inventariet har samma ID. Ingen konfiguration från inventariet har valts.",
+    "Conflicting forwarding-profile IDs appear in this response. These references are not confirmed assignments.": "Svaret innehåller motstridiga ID:n för vidarebefordringsprofiler. Dessa referenser är inte bekräftade tilldelningar.",
+    "Embedded and inventory settings differ. Select a configuration source to inspect each snapshot.": "De inbäddade inställningarna skiljer sig från inventariets inställningar. Välj konfigurationskälla för att granska respektive ögonblicksbild.",
+    "The selected response does not identify a forwarding profile. This does not establish that none is configured.": "Det valda svaret identifierar ingen vidarebefordringsprofil. Det innebär inte att en sådan saknas i konfigurationen.",
+    "Not supplied in this configuration source": "Anges inte i denna konfigurationskälla",
+    "Item {number}": "Post {number}",
+    "Action {number}": "Åtgärd {number}",
+    "Setting details": "Inställningsdetaljer",
+    "Waiting for ZCC profile reads to stop…": "Väntar på att läsningen av ZCC-profiler ska avslutas…",
+    "Choose an everyday preset…": "Välj en förinställning för vardagliga uppgifter…",
+    "Load preset": "Läs in förinställning",
+    "Add or update field…": "Lägg till eller uppdatera fält…",
+    "Add or update request field": "Lägg till eller uppdatera begärandefält",
+    "Copy": "Kopiera", "Select all": "Markera alla",
+    "User": "Användare", "Device": "Enhet", "Network": "Nätverk",
+    "Service edge": "Tjänstenod", "Application": "Applikation",
+})
+
+
+def protected_spans(text: str) -> list[tuple[int, int]]:
+    spans = [(match.start(), match.end()) for match in PROTECTED.finditer(text)]
+    decoder = json.JSONDecoder()
+    for position, character in enumerate(text):
+        if character in "[{":
+            try:
+                value, length = decoder.raw_decode(text[position:])
+                if isinstance(value, (dict, list)):
+                    spans.append((position, position + length))
+            except json.JSONDecodeError:
+                pass
+    result = []
+    for start, end in sorted(spans, key=lambda span: (span[0], -span[1])):
+        if not result or start >= result[-1][1]:
+            result.append((start, end))
+    return result
+
+
 def protect(text: str) -> tuple[str, list[str]]:
     values: list[str] = []
-
-    def replace(match: re.Match[str]) -> str:
-        values.append(match.group(0))
-        index = len(values) - 1
-        return f'<span translate="no" data-zs-placeholder="{index}">{match.group(0)}</span>'
-
-    return PROTECTED.sub(replace, text), values
+    parts = []
+    position = 0
+    for start, end in protected_spans(text):
+        parts.append(text[position:start])
+        parts.append(f"__ZS_PROTECTED_{len(values):04d}__")
+        values.append(text[start:end])
+        position = end
+    parts.append(text[position:])
+    return "".join(parts), values
 
 
 def restore(text: str, values: list[str]) -> str:
     for index, value in enumerate(values):
-        token = re.compile(
-            rf'<span\b(?=[^>]*\bdata-zs-placeholder="{index}")[^>]*>.*?</span>', re.DOTALL,
-        )
-        text, replacements = token.subn(value, text)
-        if replacements != 1:
+        token = f"__ZS_PROTECTED_{index:04d}__"
+        if text.count(token) != 1:
             raise RuntimeError(f"Translation provider did not preserve placeholder {index}")
+        text = text.replace(token, value)
     return text
+
+
+def validate_translation(source: str, translated: str) -> None:
+    from collections import Counter
+    source_tokens = Counter(source[start:end] for start, end in protected_spans(source))
+    # A translated particle may be attached to a restored API name (e.g.
+    # JSON followed by Korean text); Unicode word boundaries are not stable.
+    if any(translated.count(token) < count for token, count in source_tokens.items()):
+        raise RuntimeError(f"Translation changed protected content in: {source[:160]!r}")
+    if re.findall(r"<[^>]+>", source) != re.findall(r"<[^>]+>", translated):
+        raise RuntimeError("Translation changed HTML tag order")
+    if any(marker in translated for marker in ("__ZS_PROTECTED_", "__ZS_API_CLIENT", "data-zs-placeholder", "ZXPH")):
+        raise RuntimeError("Translation contains an untranslated internal marker")
+
+
+def translate_fragments(source: str, target: str) -> str:
+    """Keep markup/tokens local when a provider cannot preserve message markers."""
+    parts = []
+    pending = []
+    position = 0
+    for span in [*protected_spans(source), None]:
+        end = span[0] if span else len(source)
+        text = source[position:end]
+        if text:
+            parts.append(text)
+            if any(character.isalpha() for character in text):
+                pending.append((len(parts) - 1, text))
+        if span:
+            parts.append(source[span[0]:span[1]])
+            position = span[1]
+    def values_for(texts):
+        try:
+            return translate_batch(texts, target)
+        except RuntimeError:
+            if len(texts) == 1:
+                raise
+            middle = len(texts) // 2
+            return values_for(texts[:middle]) + values_for(texts[middle:])
+    translated_values = []
+    batch = []
+    size = 0
+    for _, text in pending:
+        if batch and size + len(text) + 70 > 1800:
+            translated_values.extend(values_for(batch))
+            batch, size = [], 0
+        batch.append(text.strip())
+        size += len(text) + 70
+    if batch:
+        translated_values.extend(values_for(batch))
+    for (index, text), translated in zip(pending, translated_values, strict=True):
+        leading = text[:len(text) - len(text.lstrip())]
+        trailing = text[len(text.rstrip()):]
+        parts[index] = leading + translated + trailing
+    value = "".join(parts)
+    validate_translation(source, value)
+    return value
 
 
 def translate(text: str, target: str, email: str) -> str:
@@ -656,7 +788,7 @@ def translate_batch(texts: list[str], target: str) -> list[str]:
 def fill_catalog(path: Path, target: str, email: str, workers: int, delay: float, translate_fallbacks: bool) -> tuple[int, int]:
     tree = ET.parse(path)
     root = tree.getroot()
-    canonical_locales = {"fa": "fa_IR", "pt": "pt_BR", "zh": "zh_CN"}
+    canonical_locales = {"fa": "fa_IR", "pt": "pt_BR", "pt-BR": "pt_BR", "zh": "zh_CN", "zh-CN": "zh_CN", "no": "nb"}
     root.set("language", canonical_locales.get(target, target))
     translated = skipped = 0
     pending: list[tuple[ET.Element, str, list[str]]] = []
@@ -665,17 +797,13 @@ def fill_catalog(path: Path, target: str, email: str, workers: int, delay: float
         translation = message.find("translation")
         if translation is None or not source:
             continue
+        if translation.text:
+            try:
+                validate_translation(source, translation.text)
+            except RuntimeError:
+                translation.set("type", "unfinished")
         if translation.text and translation.get("type") != "unfinished" and not (translate_fallbacks and translation.text == source):
             skipped += 1
-            continue
-        # Rich-text instructional blocks and dynamic templates contain nested
-        # tags or runtime tokens. Keep their known-good English fallback rather
-        # than risk malformed markup or an altered parameter in a public
-        # translation service.
-        if "<" in source or PROTECTED.search(source):
-            translation.text = source
-            translation.attrib.pop("type", None)
-            translated += 1
             continue
         safe_source, protected = protect(source)
         pending.append((translation, safe_source, protected))
@@ -687,7 +815,7 @@ def fill_catalog(path: Path, target: str, email: str, workers: int, delay: float
     size = 0
     for item in pending:
         extra = len(item[1]) + len(GOOGLE_BATCH_SEPARATOR.format(index=len(batch)))
-        if batch and size + extra > 4200:
+        if batch and size + extra > 1800:
             batches.append(batch)
             batch, size = [], 0
         batch.append(item)
@@ -696,12 +824,22 @@ def fill_catalog(path: Path, target: str, email: str, workers: int, delay: float
         batches.append(batch)
 
     def request(items: list[tuple[ET.Element, str, list[str]]]) -> list[tuple[ET.Element, str]]:
-        values = translate_batch([safe_source for _, safe_source, _ in items], target)
+        try:
+            values = translate_batch([safe_source for _, safe_source, _ in items], target)
+            results = []
+            for (translation, safe_source, protected), value in zip(items, values, strict=True):
+                original = restore(safe_source, protected)
+                restored = restore(value, protected)
+                validate_translation(original, restored)
+                results.append((translation, restored))
+        except RuntimeError:
+            if len(items) == 1:
+                translation, safe_source, protected = items[0]
+                return [(translation, translate_fragments(restore(safe_source, protected), target))]
+            middle = len(items) // 2
+            return request(items[:middle]) + request(items[middle:])
         time.sleep(delay)
-        return [
-            (translation, restore(value, protected))
-            for (translation, _, protected), value in zip(items, values, strict=True)
-        ]
+        return results
 
     with ThreadPoolExecutor(max_workers=workers) as executor:
         for results in executor.map(request, batches):
@@ -715,7 +853,7 @@ def fill_catalog(path: Path, target: str, email: str, workers: int, delay: float
 
 
 def apply_safe_fallbacks(path: Path) -> int:
-    """Keep rich text and any corrupted legacy marker as safe source text."""
+    """Restore corrupted markers without replacing valid translated rich text."""
     tree = ET.parse(path)
     changed = 0
     for message in tree.findall(".//message"):
@@ -724,7 +862,7 @@ def apply_safe_fallbacks(path: Path) -> int:
         value = "".join(translation.itertext()) if translation is not None else ""
         if translation is None or not source:
             continue
-        if "<" in source or any(marker in value for marker in ("ZXPH", "data-zs-placeholder", "__ZS_API_CLIENT")):
+        if any(marker in value for marker in ("ZXPH", "data-zs-placeholder", "__ZS_API_CLIENT", "__ZS_PROTECTED_")):
             if value != source:
                 translation.text = source
                 translation.attrib.pop("type", None)
@@ -736,17 +874,15 @@ def apply_safe_fallbacks(path: Path) -> int:
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--email", help="Contact address required by MyMemory")
+    parser.add_argument("--email", default="", help="Optional legacy MyMemory contact address; not used by the Google batch provider")
     parser.add_argument("--language", action="append", required=True, help="catalog code, e.g. it")
     parser.add_argument("--workers", type=int, default=1, help="parallel translation requests (default: 1)")
     parser.add_argument("--delay", type=float, default=0.5, help="pause between requests per worker")
     parser.add_argument("--fallback-source", action="store_true", help="fill remaining messages with English for offline review")
     parser.add_argument("--translate-fallbacks", action="store_true", help="replace English review fallbacks")
     parser.add_argument("--swedish-review", action="store_true", help="apply reviewed Swedish UI translations")
-    parser.add_argument("--safe-fallbacks", action="store_true", help="restore rich text and corrupted legacy markers to English source")
+    parser.add_argument("--safe-fallbacks", action="store_true", help="restore corrupted translation markers to English source")
     args = parser.parse_args()
-    if not (args.fallback_source or args.swedish_review or args.safe_fallbacks) and not args.email:
-        parser.error("--email is required unless a local fallback mode is used")
     target_codes = {"pt": "pt-BR", "nb": "no", "zh": "zh-CN"}
     for code in args.language:
         path = TRANSLATIONS / f"zscaler_api_client_{code}.ts"
@@ -780,8 +916,9 @@ def main() -> int:
                     translation is not None
                     and translation_type not in {"vanished", "obsolete"}
                     and source in SWEDISH_REVIEW
-                    and (translation.text == source or translation_type == "unfinished")
+                    and translation.text != SWEDISH_REVIEW[source]
                 ):
+                    validate_translation(source, SWEDISH_REVIEW[source])
                     translation.text = SWEDISH_REVIEW[source]
                     translation.attrib.pop("type", None)
                     translated += 1

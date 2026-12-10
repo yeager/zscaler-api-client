@@ -40,7 +40,7 @@ class BuildWorkflowTests(unittest.TestCase):
             workflow.split("  build-windows:", 1)[1].split("  build-macos:", 1)[0],
             workflow.split("  build-macos:", 1)[1].split("  release:", 1)[0],
         )
-        for module in ("feature_services", "evidence_signing", "schedule_services", "pac_services", "zscaler_config_services"):
+        for module in ("feature_services", "evidence_signing", "schedule_services", "pac_services", "zscaler_config_services", "zcc_profile_services"):
             marker = f"--hidden-import {module}"
             data_marker = f'--add-data "{module}.py'
             for section in build_sections:
@@ -65,7 +65,7 @@ class BuildWorkflowTests(unittest.TestCase):
         self.assertIn('Contents/Resources', macos)
         for resource in (
             "feature_services.py", "evidence_signing.py", "schedule_services.py",
-            "pac_services.py", "zscaler_config_services.py", "assets/branding/zs-api-client-logo.png",
+            "pac_services.py", "zscaler_config_services.py", "zcc_profile_services.py", "assets/branding/zs-api-client-logo.png",
         ):
             self.assertIn(resource, macos)
 
@@ -77,7 +77,7 @@ class BuildWorkflowTests(unittest.TestCase):
         self.assertIn("Verify Windows bundle runtime resources", windows)
         for resource in (
             "feature_services.py", "evidence_signing.py", "schedule_services.py",
-            "pac_services.py", "zscaler_config_services.py", "zs-api-client-logo.png",
+            "pac_services.py", "zscaler_config_services.py", "zcc_profile_services.py", "zs-api-client-logo.png",
         ):
             self.assertIn(resource, windows)
         self.assertIn('$runtimeRoot = Join-Path $bundle "_internal"', windows)

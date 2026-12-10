@@ -1154,6 +1154,26 @@ class MainWindowTests(unittest.TestCase):
             self.window._check_for_updates()
         self.assertEqual(1, build_opener.return_value.open.call_count)
 
+    def test_update_check_accepts_repository_maintainer_and_actions_publisher(self):
+        for author in ("yeager", "github-actions[bot]"):
+            response = MagicMock()
+            response.read.return_value = json.dumps({"html_url": "https://github.com/yeager/zscaler-api-client/releases/tag/v99.0.0", "author": {"login": author}, "tag_name": "v99.0.0"}).encode()
+            with patch.object(client, "build_network_opener") as opener, patch.object(client.QMessageBox, "warning") as warning, patch.object(client.QMessageBox, "information", return_value=client.QMessageBox.StandardButton.No) as information:
+                opener.return_value.open.return_value.__enter__.return_value = response
+                self.window._check_for_updates()
+            warning.assert_not_called()
+            information.assert_called_once()
+
+    def test_update_check_rejects_unknown_publisher_or_another_repository(self):
+        for author, url in (("unknown-publisher", "https://github.com/yeager/zscaler-api-client/releases/tag/v99.0.0"), ("github-actions[bot]", "https://github.com/another/project/releases/tag/v99.0.0")):
+            response = MagicMock()
+            response.read.return_value = json.dumps({"html_url": url, "author": {"login": author}, "tag_name": "v99.0.0"}).encode()
+            with patch.object(client, "build_network_opener") as opener, patch.object(client.QMessageBox, "warning") as warning, patch.object(client.QMessageBox, "information") as information:
+                opener.return_value.open.return_value.__enter__.return_value = response
+                self.window._check_for_updates()
+            warning.assert_called_once()
+            information.assert_not_called()
+
     def test_configured_llm_uses_shared_network_transport(self):
         settings = client.QSettings("Zscaler", "APIClient")
         previous = {key: settings.value(key, None) for key in ("ai/endpoint", "ai/model")}

@@ -1,5 +1,10 @@
 # Extract a ZCC app profile and its forwarding configuration
 
+For the interactive viewer, open **Operations → ZCC App Profiles…**. See the
+[viewer instructions](../README.md#zcc-app-profiles-and-forwarding-settings) for
+connection selection, configuration sources, page controls, and privacy behavior.
+The steps below describe the underlying read operations.
+
 Use the ZCC product view with legacy Client Connector credentials, or the OneAPI
 view with OneAPI credentials. The paths below include the OneAPI `/zcc` prefix;
 the legacy ZCC view removes that prefix and uses the configured Mobile Portal host.

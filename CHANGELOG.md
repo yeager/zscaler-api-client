@@ -4,6 +4,19 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+## [2.10.0] - 2026-12-10
+
+### Fixed
+- Update checks now recognize the trusted repository's GitHub Actions release publisher while rejecting unknown publishers and other repositories.
+
+### Added
+- Added a read-only ZCC App Profiles viewer with searchable app-profile selection, exact forwarding-profile ID matching, separate embedded/inventory snapshots, full ZIA/ZPA action trees, and trusted-network settings.
+- Added explicit page controls, cancellation, masked setting details, and session/environment isolation for profile reads through OneAPI or legacy ZCC authentication.
+
+### Changed
+- English is now the source language and the initial language for new installations; saved language overrides and the explicit System default option remain available.
+- Synchronized and updated all 19 localization catalogs, including dynamic everyday-preset labels and the new profile viewer. README documentation remains English.
+
 ## [2.9.0] - 2026-12-10
 
 ### Added

@@ -65,10 +65,10 @@ from PySide6.QtWidgets import (
     QGroupBox, QFormLayout, QDialog, QDialogButtonBox, QProgressBar,
     QStatusBar, QMenu, QPlainTextEdit, QSplashScreen,
     QCheckBox, QScrollArea, QFrame, QStackedWidget, QGridLayout, QSizePolicy
-    , QInputDialog, QToolTip
+    , QInputDialog, QToolTip, QSpinBox
 )
 from PySide6.QtCore import Qt, QThread, Signal, QSettings, QTranslator, QLocale, QTimer, QLibraryInfo, QProcess, QProcessEnvironment, QSize, QPoint
-from PySide6.QtGui import QAction, QFont, QColor, QSyntaxHighlighter, QTextCharFormat, QPixmap, QPainter, QPen, QIcon
+from PySide6.QtGui import QAction, QFont, QColor, QSyntaxHighlighter, QTextCharFormat, QPixmap, QPainter, QPen, QIcon, QKeySequence
 
 try:
     import pyqtgraph as pg
@@ -79,9 +79,10 @@ from evidence_signing import generate_private_key, public_key, sign_evidence, ve
 from pac_services import PAC_TEMPLATE, PAC_VARIABLES, PAC_FUNCTIONS, build_guided_pac, lint_pac, pac_improvements, pac_profile_mappings, pac_variables, preview_pac_decision, substitute_pac_variables, zia_pac_payload, zcc_pac_patch
 from schedule_services import register_background_schedule, unregister_background_schedule
 from zscaler_config_services import CONFIG_SOURCE_URL, load_cenr_index, pac_config_references, pac_line_explanation, search_cenr
+from zcc_profile_services import zcc_profile_records, zcc_forwarding_links, zcc_forwarding_sections
 QT_BINDINGS = "PySide6"
 
-__version__ = "2.9.0"
+__version__ = "2.10.0"
 RESPONSE_EXCHANGE_SCHEMA = "https://github.com/yeager/zscaler-api-client/schemas/response-exchange/v1"
 
 # Locale registry. App translations are loaded from translations/ at startup;
@@ -128,7 +129,7 @@ def language_layout_direction(language: str) -> Qt.LayoutDirection:
 
 def resolve_language(language: str | None, system_locale: str | None = None) -> str:
     """Resolve an explicit preference, or use the supported system locale."""
-    requested = str(language or "system")
+    requested = str(language or "en")
     if requested == "system":
         requested = system_locale or QLocale.system().name()
     requested = requested.replace("-", "_")
@@ -3961,8 +3962,9 @@ class SettingsDialog(QDialog):
         self.privacy_mode.setCurrentIndex(max(0, self.privacy_mode.findData(settings.value("privacy/mode", "external"))))
         for name, control in self.privacy_category_controls.items():
             control.setChecked(settings.value(PRIVACY_CATEGORY_KEYS[name], "true") == "true")
-        language = str(settings.value("language", "system"))
-        self.language_choice.setCurrentIndex(max(0, self.language_choice.findData(language)))
+        language = str(settings.value("language", "en"))
+        language = "system" if language == "system" else resolve_language(language)
+        self.language_choice.setCurrentIndex(self.language_choice.findData(language))
         self.mode_choice.setCurrentIndex(0 if settings.value("ui/mode", "basic") == "basic" else 1)
         self.ai_provider.setCurrentIndex(max(0, self.ai_provider.findData(settings.value("ai/provider", "catalog"))))
         self.ai_endpoint.setText(settings.value("ai/endpoint", ""))
@@ -6831,7 +6833,7 @@ body{{margin:0;background:#07111f;color:#e7f0fa;font:15px system-ui,sans-serif}}
     def create_support_bundle(self):
         path, _ = QFileDialog.getSaveFileName(self, self.tr("Save support bundle"), "zs-api-client-support.zip", "ZIP (*.zip)")
         if path:
-            diagnostics = {"version": __version__, "scope": self._scope_metadata(), "settings": {"language": self.settings.value("language", "system"), "mode": self.settings.value("ui/mode", "basic")}}
+            diagnostics = {"version": __version__, "scope": self._scope_metadata(), "settings": {"language": self.settings.value("language", "en"), "mode": self.settings.value("ui/mode", "basic")}}
             support_bundle(path, privacy_safe(diagnostics, self.settings, "export"), privacy_safe(self._scoped_events(), self.settings, "export"))
             self._scope_audit().append("support_bundle_created", {"file": os.path.basename(path)})
             QMessageBox.information(self, self.tr("Support bundle"), self.tr("A redacted support bundle was created."))
@@ -7292,8 +7294,380 @@ class PacWorkspaceDialog(QDialog):
         self._prepare_request("POST", self.ZCC_EDIT_URL, payload, "ZCC forwarding-profile update")
 
 
+class ProfileSettingTextEdit(QPlainTextEdit):
+    """Apply the clipboard privacy boundary to a read-only setting value."""
+    def __init__(self, field, settings, parent=None):
+        super().__init__(parent)
+        self.field = field
+        self.settings = settings
+        self.setReadOnly(True)
+
+    def copy(self):
+        text = self.textCursor().selectedText().replace("\u2029", "\n")
+        safe = privacy_safe({self.field: text}, self.settings, "clipboard")
+        QApplication.clipboard().setText(str(safe[self.field]))
+
+    def keyPressEvent(self, event):
+        if event.matches(QKeySequence.StandardKey.Copy):
+            self.copy()
+            event.accept()
+        else:
+            super().keyPressEvent(event)
+
+    def contextMenuEvent(self, event):
+        menu = QMenu(self)
+        copy = menu.addAction(self.tr("Copy"))
+        copy.setEnabled(self.textCursor().hasSelection())
+        copy.triggered.connect(self.copy)
+        menu.addAction(self.tr("Select all")).triggered.connect(self.selectAll)
+        menu.exec(event.globalPos())
+        menu.deleteLater()
+
+
+class ZccProfilesDialog(QDialog):
+    """Inspect explicit app-profile associations using bounded GET requests."""
+
+    def __init__(self, window):
+        super().__init__(window)
+        self.window = window
+        self.settings = QSettings("Zscaler", "APIClient")
+        self.worker = None
+        self.apps = []
+        self.inventory = []
+        self.links = []
+        self._data_context = None
+        self._request_context = None
+        self._setting_dialog = None
+        self.setWindowTitle(self.tr("ZCC App Profiles"))
+        self.resize(1120, 800)
+        layout = QVBoxLayout(self)
+        intro = QLabel(self.tr("Select an app profile to inspect its forwarding configuration and all ZIA/ZPA actions. This view reads configuration; it does not change policy or show a device's runtime state."))
+        intro.setWordWrap(True)
+        layout.addWidget(intro)
+        controls = QHBoxLayout()
+        controls.addWidget(QLabel(self.tr("Connection")))
+        self.connection = QComboBox()
+        self.connection.addItem("OneAPI", "OneAPI")
+        self.connection.addItem(self.tr("ZCC legacy"), "ZCC")
+        self.connection.setCurrentIndex(1 if window._current_api_type() == "ZCC" else 0)
+        controls.addWidget(self.connection)
+        self.search = QLineEdit()
+        self.search.setPlaceholderText(self.tr("Search app profiles by name"))
+        controls.addWidget(self.search, 1)
+        self.page_size = QSpinBox()
+        self.page_size.setRange(1, 1000)
+        self.page_size.setValue(100)
+        controls.addWidget(QLabel(self.tr("Page size")))
+        controls.addWidget(self.page_size)
+        layout.addLayout(controls)
+        pages = QHBoxLayout()
+        self.app_page_enabled = QCheckBox(self.tr("Specify app-profile page"))
+        self.app_page = QSpinBox()
+        self.forwarding_page_enabled = QCheckBox(self.tr("Specify forwarding-profile page"))
+        self.forwarding_page = QSpinBox()
+        for enabled, spin in ((self.app_page_enabled, self.app_page), (self.forwarding_page_enabled, self.forwarding_page)):
+            spin.setRange(0, 100000)
+            spin.setEnabled(False)
+            enabled.toggled.connect(spin.setEnabled)
+            spin.setToolTip(self.tr("Leave unchecked to use the server's default page. Specify a page only when you know your tenant's page numbering."))
+            pages.addWidget(enabled)
+            pages.addWidget(spin)
+        pages.addStretch()
+        layout.addLayout(pages)
+        reads = QHBoxLayout()
+        self.load_button = QPushButton(self.tr("Load app profiles"))
+        self.load_button.clicked.connect(lambda: self._load_profiles(False))
+        reads.addWidget(self.load_button)
+        self.refresh_button = QPushButton(self.tr("Refresh forwarding profiles"))
+        self.refresh_button.setEnabled(False)
+        self.refresh_button.clicked.connect(lambda: self._load_profiles(True))
+        reads.addWidget(self.refresh_button)
+        self.cancel_button = QPushButton(self.tr("Cancel request"))
+        self.cancel_button.setEnabled(False)
+        self.cancel_button.clicked.connect(self._cancel_request)
+        reads.addWidget(self.cancel_button)
+        reads.addStretch()
+        layout.addLayout(reads)
+        selectors = QFormLayout()
+        self.app_choice = QComboBox()
+        self.app_choice.setEditable(True)
+        self.app_choice.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
+        self.app_choice.completer().setFilterMode(Qt.MatchFlag.MatchContains)
+        self.app_choice.activated.connect(self._select_app)
+        self.app_choice.lineEdit().editingFinished.connect(lambda: self._select_app(self.app_choice.currentIndex()))
+        selectors.addRow(self.tr("App profile"), self.app_choice)
+        self.forwarding_choice = QComboBox()
+        self.forwarding_choice.currentIndexChanged.connect(self._select_forwarding)
+        selectors.addRow(self.tr("Linked forwarding profile"), self.forwarding_choice)
+        self.configuration_source = QComboBox()
+        self.configuration_source.currentIndexChanged.connect(self._render_forwarding)
+        selectors.addRow(self.tr("Configuration source"), self.configuration_source)
+        layout.addLayout(selectors)
+        self.association = QLabel(self.tr("Load app profiles to begin."))
+        self.association.setTextFormat(Qt.TextFormat.PlainText)
+        self.association.setWordWrap(True)
+        layout.addWidget(self.association)
+        self.tabs = QTabWidget()
+        self.trees = {}
+        for key, title in (("zia", self.tr("ZIA settings")), ("zpa", self.tr("ZPA settings")), ("network", self.tr("Network and trusted-network settings")), ("app", self.tr("App profile details"))):
+            tree = QTreeWidget()
+            tree.setHeaderLabels([self.tr("Field"), self.tr("Value")])
+            tree.setColumnWidth(0, 380)
+            tree.setAlternatingRowColors(True)
+            tree.itemDoubleClicked.connect(self._show_setting)
+            self.trees[key] = tree
+            self.tabs.addTab(tree, title)
+        layout.addWidget(self.tabs, 1)
+        self.status = QLabel(self.tr("Authenticate with OneAPI or ZCC in the main window before loading profiles. Only the requested pages are loaded."))
+        self.status.setTextFormat(Qt.TextFormat.PlainText)
+        self.status.setWordWrap(True)
+        layout.addWidget(self.status)
+        self.connection.currentIndexChanged.connect(self._invalidate_context)
+        window.session_context_changed.connect(self._invalidate_context)
+        self.context_timer = QTimer(self)
+        self.context_timer.setInterval(500)
+        self.context_timer.timeout.connect(self._check_context)
+        self.context_timer.start()
+
+    def _context(self):
+        connection = self.connection.currentData()
+        token = self.window.oneapi_token if connection == "OneAPI" else self.window.zcc_token
+        base = self.window._api_base_url(connection).rstrip("/")
+        return (active_environment_profile(self.settings)["id"], connection, base, hashlib.sha256(str(token or "").encode()).hexdigest())
+
+    def _check_context(self):
+        if self.isVisible() and self._data_context is not None and self._context() != self._data_context:
+            self._invalidate_context()
+
+    def _invalidate_context(self):
+        self._cancel_request()
+        self._request_context = None
+        if self._setting_dialog is not None:
+            for text in self._setting_dialog.findChildren(QPlainTextEdit):
+                text.clear()
+            for label in self._setting_dialog.findChildren(QLabel):
+                label.clear()
+            self._setting_dialog.reject()
+        self.apps = []
+        self.inventory = []
+        self.links = []
+        self._data_context = None
+        self.app_choice.clear()
+        self.forwarding_choice.clear()
+        self.configuration_source.clear()
+        for tree in self.trees.values():
+            tree.clear()
+        self.association.setText(self.tr("Connection or environment changed. Reload profiles."))
+        self.status.setText(self.tr("No profile data is retained after a session or environment change."))
+        self.refresh_button.setEnabled(False)
+
+    def _cancel_request(self):
+        if self.worker is not None and self.worker.isRunning():
+            self.worker.requestInterruption()
+            self.status.setText(self.tr("Cancellation requested; waiting for the current read to finish."))
+
+    def _set_busy(self, busy):
+        self.load_button.setEnabled(not busy)
+        self.refresh_button.setEnabled(not busy and bool(self.apps))
+        self.connection.setEnabled(not busy)
+        self.cancel_button.setEnabled(busy)
+        for control in (self.search, self.page_size, self.app_page_enabled, self.forwarding_page_enabled):
+            control.setEnabled(not busy)
+        self.app_page.setEnabled(not busy and self.app_page_enabled.isChecked())
+        self.forwarding_page.setEnabled(not busy and self.forwarding_page_enabled.isChecked())
+
+    def _load_profiles(self, forwarding_only=False):
+        if self.worker is not None:
+            return
+        context = self._context()
+        _, connection, base, _ = context
+        token = self.window.oneapi_token if connection == "OneAPI" else self.window.zcc_token
+        parts = urllib.parse.urlsplit(base)
+        if parts.scheme != "https" or not parts.hostname or parts.username or parts.password or parts.path not in {"", "/"} or parts.query or parts.fragment:
+            self.status.setText(self.tr("Configure a valid HTTPS API host in Settings before loading profiles."))
+            return
+        if not token:
+            self.status.setText(self.tr("Authenticate with the selected connection in the main window, then load profiles again."))
+            return
+        if self._data_context is not None and self._data_context != context:
+            self._invalidate_context()
+        if not forwarding_only:
+            self._invalidate_context()
+        else:
+            self.inventory = []
+            self._select_app(self.app_choice.currentIndex())
+        headers = {"Accept": "application/json"}
+        headers["Authorization" if connection == "OneAPI" else "auth-token"] = f"Bearer {token}" if connection == "OneAPI" else token
+        prefix = "/zcc" if connection == "OneAPI" else ""
+        resources = [("forwarding", "/papi/public/v1/webForwardingProfile/listByCompany", self.forwarding_page_enabled, self.forwarding_page)]
+        if not forwarding_only:
+            resources.insert(0, ("apps", "/papi/public/v1/application-profiles", self.app_page_enabled, self.app_page))
+        requests = []
+        for kind, path, enabled, page in resources:
+            query = {"pageSize": self.page_size.value()}
+            if enabled.isChecked():
+                query["page"] = page.value()
+            if kind == "apps" and self.search.text().strip():
+                query.update({"search": self.search.text().strip(), "searchType": "name"})
+            requests.append({"method": "GET", "url": base + prefix + path + "?" + urllib.parse.urlencode(query), "headers": dict(headers), "_zcc_resource": kind})
+        self._request_context = context
+        self._data_context = context
+        self._set_busy(True)
+        self.status.setText(self.tr("Loading profile pages…"))
+        self.worker = ApiWorker(requests)
+        self.worker.setParent(self)
+        self.worker.finished.connect(self._receive_profiles)
+        self.worker.start()
+
+    def _receive_profiles(self, result):
+        if not self.isVisible() or self._context() != self._request_context:
+            self._invalidate_context()
+            self._settle_worker()
+            return
+        errors = []
+        for response in result.get("results", []):
+            kind = response.get("request", {}).get("_zcc_resource")
+            if kind not in {"apps", "forwarding"}:
+                continue
+            if not response.get("success"):
+                errors.append(self.tr("Profile read failed: {error}").format(error=str(privacy_safe(response.get("error", ""), self.settings, "display"))))
+                continue
+            try:
+                records = zcc_profile_records(response.get("data"), kind)
+            except ValueError:
+                errors.append(self.tr("The response does not contain a recognized profile collection. Inspect it in API Explorer."))
+                continue
+            if kind == "apps":
+                self.apps = records
+            else:
+                self.inventory = records
+        selected_id = self.app_choice.currentData()
+        self.app_choice.blockSignals(True)
+        self.app_choice.clear()
+        for index, profile in enumerate(self.apps):
+            safe = privacy_safe(profile, self.settings, "display")
+            label = self.tr("{name} · ID {id} · platform {platform}").format(name=safe.get("name", ""), id=safe.get("id", ""), platform=safe.get("deviceType", ""))
+            self.app_choice.addItem(label, index)
+        self.app_choice.setCurrentIndex(selected_id if isinstance(selected_id, int) and 0 <= selected_id < len(self.apps) else 0)
+        self.app_choice.blockSignals(False)
+        self._select_app(self.app_choice.currentIndex())
+        summary = self.tr("Loaded {apps} app profile(s) and {forwarding} forwarding profile(s) from the requested pages. Other pages may contain more profiles.").format(apps=len(self.apps), forwarding=len(self.inventory))
+        if result.get("cancelled"):
+            errors.append(self.tr("Read cancelled; displayed results may be incomplete."))
+        self.status.setText(summary + ("\n" + "\n".join(errors) if errors else ""))
+        AuditTrail(self.settings).append("zcc_profiles_read", {"apps": len(self.apps), "forwarding": len(self.inventory), "partial": bool(errors)})
+        self._settle_worker()
+
+    def _settle_worker(self):
+        if self.worker is not None and self.worker.isRunning():
+            QTimer.singleShot(25, self._settle_worker)
+            return
+        if self.worker is not None:
+            self.worker.requests.clear()
+            self.worker.deleteLater()
+            self.worker = None
+        self._set_busy(False)
+
+    def _select_app(self, index):
+        index = self.app_choice.findText(self.app_choice.currentText(), Qt.MatchFlag.MatchExactly)
+        self.links = zcc_forwarding_links(self.apps[index], self.inventory) if 0 <= index < len(self.apps) else []
+        self._populate_tree(self.trees["app"], self.apps[index] if 0 <= index < len(self.apps) else {})
+        self.forwarding_choice.blockSignals(True)
+        self.forwarding_choice.clear()
+        for link in self.links:
+            profile = link["embedded"] or link["inventory"] or {}
+            safe = privacy_safe({"name": profile.get("name", ""), "id": link["id"]}, self.settings, "display")
+            self.forwarding_choice.addItem(self.tr("{name} · ID {id}").format(**safe))
+        self.forwarding_choice.blockSignals(False)
+        self._select_forwarding(0 if self.links else -1)
+
+    def _select_forwarding(self, index):
+        self.configuration_source.blockSignals(True)
+        self.configuration_source.clear()
+        if 0 <= index < len(self.links):
+            link = self.links[index]
+            if link["embedded"] is not None:
+                self.configuration_source.addItem(self.tr("Embedded in app profile"), "embedded")
+            if link["inventory"] is not None:
+                self.configuration_source.addItem(self.tr("Forwarding profile inventory"), "inventory")
+            descriptions = {
+                "matched": self.tr("Forwarding profile matched by its exact ID."),
+                "embedded": self.tr("Embedded forwarding configuration. This ID was not found on the loaded inventory page."),
+                "unresolved": self.tr("The referenced forwarding profile was not found on the loaded inventory page. Load another forwarding-profile page to continue."),
+                "unidentified": self.tr("Embedded forwarding configuration has no ID; no inventory match was inferred."),
+                "ambiguous": self.tr("Multiple inventory profiles share this ID. No inventory configuration was selected."),
+                "conflict": self.tr("Conflicting forwarding-profile IDs appear in this response. These references are not confirmed assignments."),
+            }
+            message = descriptions[link["state"]]
+            if link.get("settings_differ"):
+                message += " " + self.tr("Embedded and inventory settings differ. Select a configuration source to inspect each snapshot.")
+            self.association.setText(message)
+        else:
+            self.association.setText(self.tr("The selected response does not identify a forwarding profile. This does not establish that none is configured."))
+        self.configuration_source.blockSignals(False)
+        self._render_forwarding()
+
+    def _render_forwarding(self):
+        index = self.forwarding_choice.currentIndex()
+        link = self.links[index] if 0 <= index < len(self.links) else {}
+        profile = link.get(self.configuration_source.currentData()) or {}
+        sections = zcc_forwarding_sections(profile)
+        for key in ("zia", "zpa", "network"):
+            value = sections[key]
+            if value is None:
+                self.trees[key].clear()
+                self.trees[key].addTopLevelItem(QTreeWidgetItem([self.tr("Not supplied in this configuration source"), ""]))
+            else:
+                self._populate_tree(self.trees[key], value)
+
+    def _populate_tree(self, tree, value):
+        tree.clear()
+        safe = privacy_safe(value, self.settings, "display")
+        def append(parent, key, item):
+            branch = QTreeWidgetItem([str(key), "" if isinstance(item, (dict, list)) else json.dumps(item, ensure_ascii=False)])
+            parent.addChild(branch) if isinstance(parent, QTreeWidgetItem) else parent.addTopLevelItem(branch)
+            if isinstance(item, dict):
+                for name, child in item.items():
+                    append(branch, name, child)
+            elif isinstance(item, list):
+                for position, child in enumerate(item):
+                    append(branch, self.tr("Item {number}").format(number=position + 1), child)
+        if isinstance(safe, dict):
+            for name, item in safe.items():
+                append(tree, name, item)
+        else:
+            for position, item in enumerate(safe):
+                append(tree, self.tr("Action {number}").format(number=position + 1), item)
+        tree.expandToDepth(1)
+
+    def _show_setting(self, item, column):
+        if not item.text(1):
+            item.setExpanded(not item.isExpanded())
+            return
+        dialog = QDialog(self)
+        dialog.setWindowTitle(self.tr("Setting details"))
+        self._setting_dialog = dialog
+        dialog.resize(780, 500)
+        layout = QVBoxLayout(dialog)
+        label = QLabel(item.text(0))
+        label.setTextFormat(Qt.TextFormat.PlainText)
+        layout.addWidget(label)
+        value = json.loads(item.text(1))
+        text = ProfileSettingTextEdit(item.text(0), self.settings, dialog)
+        text.setPlainText(value if isinstance(value, str) else json.dumps(value, indent=2, ensure_ascii=False))
+        layout.addWidget(text)
+        dialog.exec()
+        self._setting_dialog = None
+        dialog.deleteLater()
+
+    def closeEvent(self, event):
+        self._invalidate_context()
+        super().closeEvent(event)
+
+
 class MainWindow(QMainWindow):
     """Main application window."""
+    session_context_changed = Signal()
 
     def _guided_ai_examples(self) -> tuple[tuple[str, str], ...]:
         """Localized, non-executing prompts for common OneAPI exploration."""
@@ -7392,6 +7766,9 @@ class MainWindow(QMainWindow):
         self.pac_shortcut.setShortcut("Ctrl+Shift+P")
         self.pac_shortcut.clicked.connect(self._show_pac_workspace)
         command_layout.addWidget(self.pac_shortcut)
+        self.zcc_profiles_shortcut = QPushButton(self.tr("ZCC Profiles"))
+        self.zcc_profiles_shortcut.clicked.connect(self._show_zcc_profiles)
+        command_layout.addWidget(self.zcc_profiles_shortcut)
         self.alert_shortcut = QPushButton(self.tr("Alerts"))
         self.alert_shortcut.setToolTip(self.tr("Open local operational alerts"))
         self.alert_shortcut.clicked.connect(lambda: self._show_operations_named("alert_tab_index"))
@@ -7401,7 +7778,7 @@ class MainWindow(QMainWindow):
         recent_shortcut.clicked.connect(self._show_history)
         command_layout.addWidget(recent_shortcut)
         command_menu = QMenu(self)
-        for label, callback in ((self.tr("API Explorer"), lambda: self.endpoint_tree.setFocus()), (self.tr("Monitor"), lambda: self._show_operations(0)), (self.tr("Changes"), lambda: self._show_operations(1)), (self.tr("PAC Workspace"), self._show_pac_workspace), (self.tr("Request History"), self._show_history), (self.tr("Favorites"), self._manage_favorites), (self.tr("Operations inbox"), self._show_operations_inbox)):
+        for label, callback in ((self.tr("API Explorer"), lambda: self.endpoint_tree.setFocus()), (self.tr("Monitor"), lambda: self._show_operations(0)), (self.tr("Changes"), lambda: self._show_operations(1)), (self.tr("PAC Workspace"), self._show_pac_workspace), (self.tr("ZCC Profiles"), self._show_zcc_profiles), (self.tr("Request History"), self._show_history), (self.tr("Favorites"), self._manage_favorites), (self.tr("Operations inbox"), self._show_operations_inbox)):
             action = command_menu.addAction(label); action.triggered.connect(callback)
         command_shortcut = QPushButton(self.tr("Quick actions"))
         command_shortcut.setToolTip(self.tr("Open common workspaces and actions"))
@@ -7945,6 +8322,9 @@ class MainWindow(QMainWindow):
         pac_action.setShortcut("Ctrl+Shift+P")
         pac_action.triggered.connect(self._show_pac_workspace)
         operations_menu.addAction(pac_action)
+        zcc_profiles_action = QAction(self.tr("ZCC App Profiles..."), self)
+        zcc_profiles_action.triggered.connect(self._show_zcc_profiles)
+        operations_menu.addAction(zcc_profiles_action)
         profiles_action = QAction(self.tr("Environment &Profiles..."), self)
         profiles_action.triggered.connect(self._manage_profiles)
         operations_menu.addAction(profiles_action)
@@ -8042,6 +8422,13 @@ class MainWindow(QMainWindow):
         save_environment_profile_snapshot(settings, workspace_api=self._current_api_type(), workspace_url=self.url_input.text())
     
     def closeEvent(self, event):
+        dialog = getattr(self, "_zcc_profiles_dialog", None)
+        if dialog is not None and dialog.worker is not None and dialog.worker.isRunning():
+            dialog.worker.requestInterruption()
+            self.status_bar.showMessage(self.tr("Waiting for ZCC profile reads to stop…"))
+            QTimer.singleShot(100, self.close)
+            event.ignore()
+            return
         self._clear_sessions(record_audit=False)
         self._save_settings()
         event.accept()
@@ -8182,7 +8569,7 @@ class MainWindow(QMainWindow):
         hint.setWordWrap(True)
         layout.addWidget(hint)
         value = QPlainTextEdit()
-        value.setPlaceholderText(self.tr('Text, or JSON such as true, 42, ["value"], or {"id": 123}'))
+        value.setPlaceholderText(self.tr("Text or a JSON value:") + ' true, 42, ["value"], {"id": 123}')
         layout.addWidget(value)
         details = self._selected_endpoint_details or {}
         def definitions():
@@ -8554,6 +8941,15 @@ class MainWindow(QMainWindow):
     def _show_pac_workspace(self):
         """Open local PAC authoring with explicit, reviewable API preparation."""
         PacWorkspaceDialog(self).exec()
+
+    def _show_zcc_profiles(self):
+        dialog = getattr(self, "_zcc_profiles_dialog", None)
+        if dialog is None:
+            dialog = ZccProfilesDialog(self)
+            self._zcc_profiles_dialog = dialog
+        dialog.show()
+        dialog.raise_()
+        dialog.activateWindow()
 
     def _manage_profiles(self):
         """Open the isolated environment manager and apply an explicit selection."""
@@ -10392,6 +10788,8 @@ class MainWindow(QMainWindow):
                         self._update_auth_indicators()
                         # Clear auth-specific headers/body so they don't leak into API requests
                         self._clear_auth_request_material()
+                        if api_type in {"OneAPI", "ZCC"}:
+                            self.session_context_changed.emit()
                 
                 # Log success
                 self._log_output(f"Response: {duration_ms}ms", "success")
@@ -10444,12 +10842,20 @@ class MainWindow(QMainWindow):
                 self._pending_request = None
     
     def _show_settings(self):
+        settings = QSettings("Zscaler", "APIClient")
+        identity_keys = ("oneapi/cloud", "oneapi/vanity_domain", "oneapi/client_id", "zcc/cloud", "zcc/client_id")
+        previous_identity = tuple(settings.value(key, "") for key in identity_keys)
         dialog = SettingsDialog(self)
         if dialog.exec():
+            if previous_identity != tuple(settings.value(key, "") for key in identity_keys):
+                self.oneapi_token = None
+                self.zcc_token = None
+            self.session_context_changed.emit()
             self._apply_settings()
             self._update_api_list()  # Refresh API dropdown based on enabled APIs
             self._update_endpoint_tree(self.api_type.currentText())
             self._apply_main_mode()
+            self._update_auth_indicators()
 
     def _apply_main_mode(self):
         """Keep the primary command bar aligned with basic/advanced mode."""
@@ -10860,6 +11266,7 @@ class MainWindow(QMainWindow):
             "ztw_token", "zwa_token", "easm_token", "oneapi_token",
         ):
             setattr(self, attribute, None)
+        self.session_context_changed.emit()
         self._update_auth_indicators()
         if record_audit:
             AuditTrail(QSettings("Zscaler", "APIClient")).append("sessions_cleared", {})
@@ -10928,7 +11335,7 @@ class MainWindow(QMainWindow):
         
         # Security: Only trust releases from this specific repository
         TRUSTED_REPO = "yeager/zscaler-api-client"
-        TRUSTED_AUTHOR = "yeager"
+        TRUSTED_AUTHORS = {"yeager", "github-actions[bot]"}
         GITHUB_API_URL = f"https://api.github.com/repos/{TRUSTED_REPO}/releases/latest"
         
         try:
@@ -10976,7 +11383,7 @@ class MainWindow(QMainWindow):
                 raise ValueError("Security: Release URL does not match trusted repository")
             
             # Verify the author
-            if author_login.lower() != TRUSTED_AUTHOR.lower():
+            if author_login.lower() not in TRUSTED_AUTHORS:
                 raise ValueError(f"Security: Release author '{author_login}' is not trusted")
             
             # Skip draft releases
@@ -11103,7 +11510,7 @@ def main():
     # Load translation BEFORE splash screen (so "Loading..." is translated)
     # Resolve System default on every launch, including a bundled macOS app.
     # An explicit language selected in Settings remains an intentional override.
-    lang = resolve_startup_language(settings.value("language", "system"))
+    lang = resolve_startup_language(settings.value("language", "en"))
     
     # Handle both frozen (bundled) and script modes
     if getattr(sys, 'frozen', False):

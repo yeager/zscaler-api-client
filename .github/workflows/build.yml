@@ -26,7 +26,7 @@ jobs:
           sudo apt-get install -y libegl1 libxcb-cursor0 libxkbcommon0
           pip install -r requirements.txt ruff
       - name: Check runtime symbols
-        run: python -m ruff check --select F zscaler_api_client.py feature_services.py pac_services.py schedule_services.py zscaler_config_services.py evidence_signing.py scripts tests
+        run: python -m ruff check --select F zscaler_api_client.py feature_services.py pac_services.py schedule_services.py zscaler_config_services.py evidence_signing.py zcc_profile_services.py scripts tests
       - name: Test release source and bundled contracts
         env:
           QT_QPA_PLATFORM: offscreen
@@ -51,7 +51,7 @@ jobs:
       - name: Build
         run: |
           python scripts/compile_translations.py
-          pyinstaller --noconfirm --name "ZS API Client" --icon assets/icons/zs-api-client.ico --add-data "translations:translations" --add-data "data:data" --add-data "assets:assets" --add-data "CHANGELOG.md:." --add-data "feature_services.py:." --add-data "evidence_signing.py:." --add-data "schedule_services.py:." --add-data "pac_services.py:." --add-data "zscaler_config_services.py:." --collect-all cryptography --hidden-import keyring.backends.SecretService --hidden-import feature_services --hidden-import evidence_signing --hidden-import schedule_services --hidden-import pac_services --hidden-import zscaler_config_services zscaler_api_client.py
+          pyinstaller --noconfirm --name "ZS API Client" --icon assets/icons/zs-api-client.ico --add-data "translations:translations" --add-data "data:data" --add-data "assets:assets" --add-data "CHANGELOG.md:." --add-data "feature_services.py:." --add-data "evidence_signing.py:." --add-data "schedule_services.py:." --add-data "pac_services.py:." --add-data "zscaler_config_services.py:." --add-data "zcc_profile_services.py:." --collect-all cryptography --hidden-import keyring.backends.SecretService --hidden-import feature_services --hidden-import evidence_signing --hidden-import schedule_services --hidden-import pac_services --hidden-import zscaler_config_services --hidden-import zcc_profile_services zscaler_api_client.py
           cd dist
           mkdir -p "ZS API Client/packaging/linux"
           cp ../packaging/linux/zs-api-client.desktop ../packaging/linux/install.sh "ZS API Client/packaging/linux/"
@@ -95,7 +95,7 @@ jobs:
       - name: Build
         run: |
           python scripts/compile_translations.py
-          pyinstaller --noconfirm --name "ZS API Client" --icon assets/icons/zs-api-client.ico --add-data "translations;translations" --add-data "data;data" --add-data "assets;assets" --add-data "CHANGELOG.md;." --add-data "feature_services.py;." --add-data "evidence_signing.py;." --add-data "schedule_services.py;." --add-data "pac_services.py;." --add-data "zscaler_config_services.py;." --collect-all cryptography --hidden-import keyring.backends.Windows --hidden-import feature_services --hidden-import evidence_signing --hidden-import schedule_services --hidden-import pac_services --hidden-import zscaler_config_services zscaler_api_client.py
+          pyinstaller --noconfirm --name "ZS API Client" --icon assets/icons/zs-api-client.ico --add-data "translations;translations" --add-data "data;data" --add-data "assets;assets" --add-data "CHANGELOG.md;." --add-data "feature_services.py;." --add-data "evidence_signing.py;." --add-data "schedule_services.py;." --add-data "pac_services.py;." --add-data "zscaler_config_services.py;." --add-data "zcc_profile_services.py;." --collect-all cryptography --hidden-import keyring.backends.Windows --hidden-import feature_services --hidden-import evidence_signing --hidden-import schedule_services --hidden-import pac_services --hidden-import zscaler_config_services --hidden-import zcc_profile_services zscaler_api_client.py
 
       - name: Verify Windows bundle runtime resources
         shell: pwsh
@@ -107,7 +107,7 @@ jobs:
           if (-not (Test-Path $runtimeRoot)) { $runtimeRoot = $bundle }
           $resources = @(
             "feature_services.py", "evidence_signing.py", "schedule_services.py",
-            "pac_services.py", "zscaler_config_services.py", "assets\branding\zs-api-client-logo.png",
+            "pac_services.py", "zscaler_config_services.py", "zcc_profile_services.py", "assets\branding\zs-api-client-logo.png",
             "data\zscaler_api_catalog.json", "data\zscaler_graphql_catalog.json",
             "data\zscaler_api_contracts.zip", "data\zscaler_operation_presets.json"
           )
@@ -179,10 +179,10 @@ jobs:
         run: |
           test "$(uname -m)" = "${{ matrix.architecture }}"
           python scripts/compile_translations.py
-          pyinstaller --noconfirm --windowed --name "ZS API Client" --icon assets/icons/zs-api-client.icns --osx-bundle-identifier com.yeager.zscaler-api-client --add-data "translations:translations" --add-data "data:data" --add-data "assets:assets" --add-data "CHANGELOG.md:." --add-data "feature_services.py:." --add-data "evidence_signing.py:." --add-data "schedule_services.py:." --add-data "pac_services.py:." --add-data "zscaler_config_services.py:." --collect-all cryptography --hidden-import keyring.backends.macOS --hidden-import feature_services --hidden-import evidence_signing --hidden-import schedule_services --hidden-import pac_services --hidden-import zscaler_config_services zscaler_api_client.py
+          pyinstaller --noconfirm --windowed --name "ZS API Client" --icon assets/icons/zs-api-client.icns --osx-bundle-identifier com.yeager.zscaler-api-client --add-data "translations:translations" --add-data "data:data" --add-data "assets:assets" --add-data "CHANGELOG.md:." --add-data "feature_services.py:." --add-data "evidence_signing.py:." --add-data "schedule_services.py:." --add-data "pac_services.py:." --add-data "zscaler_config_services.py:." --add-data "zcc_profile_services.py:." --collect-all cryptography --hidden-import keyring.backends.macOS --hidden-import feature_services --hidden-import evidence_signing --hidden-import schedule_services --hidden-import pac_services --hidden-import zscaler_config_services --hidden-import zcc_profile_services zscaler_api_client.py
           test "$(lipo -archs 'dist/ZS API Client.app/Contents/MacOS/ZS API Client')" = "${{ matrix.architecture }}"
           resource_dir="dist/ZS API Client.app/Contents/Resources"
-          for resource in feature_services.py evidence_signing.py schedule_services.py pac_services.py zscaler_config_services.py assets/branding/zs-api-client-logo.png data/zscaler_api_catalog.json data/zscaler_graphql_catalog.json data/zscaler_api_contracts.zip data/zscaler_operation_presets.json; do
+          for resource in feature_services.py evidence_signing.py schedule_services.py pac_services.py zscaler_config_services.py zcc_profile_services.py assets/branding/zs-api-client-logo.png data/zscaler_api_catalog.json data/zscaler_graphql_catalog.json data/zscaler_api_contracts.zip data/zscaler_operation_presets.json; do
             test -f "$resource_dir/$resource"
           done
           python scripts/smoke_frozen_app.py --timeout 12 -- "dist/ZS API Client.app/Contents/MacOS/ZS API Client"
@@ -241,12 +241,12 @@ jobs:
 
             ### What's new
 
-            - 1,763 REST operations across 14 products, plus 128 GraphQL queries and 244 types, verified against published Automation Hub contracts.
-            - 50 everyday presets for ZIA, ZPA, ZCC, ZDX, and ZIdentity. Load a task, fill required values, and add query, header, or JSON body fields before sending.
-            - Full offline API contracts, corrected product menus, authentication selection, pagination, path variables, and multipart templates.
-            - ZCC app-profile extraction guide covering `onNetPolicy` and both ZIA/ZPA forwarding actions.
-            - ZIdentity, Cloud/Branch Connector, and EASM product views use OneAPI credentials. Workflow Automation is no longer advertised as covered by the published catalog.
-            
+            - New read-only ZCC App Profiles view: choose an app profile and inspect its linked forwarding profiles, every ZIA/ZPA action, and trusted-network settings.
+            - Inspect embedded and ID-matched inventory snapshots separately; conflicting IDs, missing matches, and differing settings are explicit.
+            - English is the default for new installations. All 19 localization catalogs are synchronized and refreshed, including everyday presets and callback-based messages.
+            - Profile reads use existing OneAPI or legacy ZCC authentication, bounded pages, cancellation, secret masking, and environment/session isolation.
+            - Includes 1,763 REST operations, 128 GraphQL queries, 244 types, and 50 editable everyday presets.
+
             ### Downloads
             
             | Platform | File |

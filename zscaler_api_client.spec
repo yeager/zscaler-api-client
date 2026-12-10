@@ -6,7 +6,7 @@ import os
 from pathlib import Path
 from PyInstaller.utils.hooks import collect_all, collect_data_files, collect_submodules
 
-VERSION = '2.9.0'
+VERSION = '2.10.0'
 
 block_cipher = None
 
@@ -36,7 +36,7 @@ a = Analysis(
         ('evidence_signing.py', '.'),
         ('schedule_services.py', '.'),
         ('pac_services.py', '.'),
-        ('zscaler_config_services.py', '.'),
+        ('zscaler_config_services.py', '.'), ('zcc_profile_services.py', '.'),
         ('CHANGELOG.md', '.'),
     ],
     hiddenimports=[
@@ -46,7 +46,7 @@ a = Analysis(
         'evidence_signing',
         'schedule_services',
         'pac_services',
-        'zscaler_config_services',
+        'zscaler_config_services', 'zcc_profile_services',
     ],
     hookspath=[],
     hooksconfig={},

@@ -10,7 +10,7 @@
 
 ![Screenshot](screenshots/main.png)
 
-Current release: [v2.9.0](https://github.com/yeager/zscaler-api-client/releases/tag/v2.9.0).
+Current release: [v2.10.0](https://github.com/yeager/zscaler-api-client/releases/tag/v2.10.0).
 
 ## 🛡️ Security First
 
@@ -23,7 +23,7 @@ ZS API Client is built with security as a top priority:
 
 ### Update Security
 - **Verified Updates** – Update checker verifies releases from trusted GitHub repository only
-- **Author Verification** – Only accepts releases from verified maintainer (yeager)
+- **Author Verification** – Accepts releases from maintainer `yeager` or the repository's GitHub Actions publisher, always from the trusted repository
 - **SSL Enforcement** – All update checks use HTTPS with certificate verification
 - **Pre-release Warnings** – Clearly indicates when a release is a pre-release version
 
@@ -80,6 +80,7 @@ ZS API Client is built with security as a top priority:
 ### Productivity
 - **Batch Operations** – Import CSV files for bulk create/delete/update operations
 - **PAC Workspace** – Start in a guided mode that generates a minimal PAC from safe direct-bypass patterns and gateway failover, or switch to advanced JavaScript/profile controls. It includes reusable `${VARIABLE}` values, complete PAC-function reference, static syntax/performance checks, explainable URL-decision previews, and improvement tips. Prepare (never auto-send) ZIA validation, custom-PAC upload, listing, and version lifecycle actions, or safely patch a retrieved ZCC forwarding profile for Client Connector/Mobile Portal PAC settings.
+- **ZCC app-profile viewer** – Select a specific app profile, inspect its exact forwarding-profile associations, and browse every ZIA/ZPA action and trusted-network setting. Compare embedded configuration with ID-matched forwarding inventory without changing policy.
 - **PAC mappings** – Correlate ZIA PAC metadata with every supplied ZCC forwarding-profile action by exact hosted URL or inline PAC fingerprint, highlighting confirmed, inline, unconfigured, and unresolved references without exposing PAC content or guessing by name.
 - **Data-center-aware PAC guidance** – Ship a searchable, locally indexed Zscaler Cloud Enforcement Node catalog (CIDRs, proxy/VPN hostnames, GRE and extranet virtual IPs). Hover a PAC line for an explanatory balloon; explicit Zscaler endpoints are correlated to their data center and region without sending PAC content externally. Refresh the source index with `python3 scripts/update_zscaler_config_index.py`.
 - **Operations Center** – Local policy diffs and simulations, CSV validation, isolated environment profiles, dashboards, report schedules, and a hash-linked audit trail
@@ -130,8 +131,9 @@ Get the latest release for your platform:
 - **Linux:** `ZS-API-Client-linux-x64.tar.gz`
 
 On Windows, run the installer. On macOS, download the archive matching your
-processor, then move `ZS API Client.app` to Applications. When **System default**
-is selected in Settings, the app checks the current system language at every start.
+processor, then move `ZS API Client.app` to Applications. English is the initial
+application language. When **System default** is explicitly selected in Settings,
+the app checks the current system language at every start.
 
 👉 [Download Latest Release](https://github.com/yeager/zscaler-api-client/releases/latest)
 
@@ -155,10 +157,10 @@ python3 -m PyInstaller --noconfirm --name "ZS API Client" \
   --add-data "translations:translations" --add-data "data:data" --add-data "assets:assets" \
   --add-data "CHANGELOG.md:." --add-data "feature_services.py:." \
   --add-data "evidence_signing.py:." --add-data "schedule_services.py:." \
-  --add-data "pac_services.py:." --add-data "zscaler_config_services.py:." \
+  --add-data "pac_services.py:." --add-data "zscaler_config_services.py:." --add-data "zcc_profile_services.py:." \
   --collect-all cryptography --hidden-import feature_services \
   --hidden-import evidence_signing --hidden-import schedule_services \
-  --hidden-import pac_services --hidden-import zscaler_config_services \
+  --hidden-import pac_services --hidden-import zscaler_config_services --hidden-import zcc_profile_services \
   zscaler_api_client.py
 ```
 
@@ -190,6 +192,42 @@ Select an API → Click **Authenticate**. Use **OneAPI** for the additional publ
 
 ### 3. Explore & Test
 Browse endpoints in the tree, modify parameters, and send requests!
+
+### ZCC app profiles and forwarding settings
+
+![ZCC app profile viewer with example configuration](screenshots/zcc-profiles.png)
+
+1. Authenticate with **OneAPI**, or configure and authenticate a legacy **ZCC**
+   connection in the main window.
+2. Open **Operations → ZCC App Profiles…**, or click **ZCC Profiles** in the command bar.
+3. Choose the authenticated connection and click **Load app profiles**. Optionally
+   search by profile name and adjust the page size.
+4. Select an app profile. The viewer identifies forwarding profiles from explicit
+   IDs and the documented `onNetPolicy` object. Names are never used to infer a link.
+5. Select the linked forwarding profile and configuration source, then browse
+   **ZIA settings**, **ZPA settings**, **Network and trusted-network settings**,
+   and **App profile details**. Expand actions to inspect every supplied field;
+   double-click a value to read long text such as a PAC file in a separate window.
+
+Embedded app-profile configuration and forwarding inventory remain separate
+snapshots. The view highlights conflicting IDs, duplicate inventory IDs, missing
+matches, and differing settings. **Refresh forwarding profiles** reloads inventory
+while preserving the selected app profile. If a link is unresolved, another
+forwarding-inventory page may contain the referenced ID.
+
+Only the requested pages are loaded. Page numbers are omitted by default so the
+server chooses its default page. Enable the individual page controls only when
+you know the page numbering used by your tenant. The viewer performs bounded GET
+requests through the existing transport, supports cancellation, and never writes
+or deploys a configuration. It clears retained profile data on logout, connection
+changes, and tenant-environment changes, and discards late responses from an old
+context. Secret masking and the configured on-screen privacy mode also apply.
+
+These are configured settings, not proof of the effective state on a particular
+device. API field names, enum values, and returned configuration retain their
+published spelling; the surrounding interface is localized. See the
+[extraction guide](docs/ZCC_APP_PROFILE_EXTRACTION.md) for the documented response
+structure and a command-line example.
 
 ### PAC files
 Open **Operations → PAC Workspace** to create or update a PAC workflow. Guided
@@ -283,16 +321,17 @@ corrections, source limitations, and validation scope.
 
 ## 🌍 Localization
 
-On first launch, **System default** follows the operating-system locale. A specific
-language can be selected later in **Settings → Language**; restart the application
-after changing it.
+English is the source language and the default for new installations. Existing
+explicit language preferences are preserved. Select another language in
+**Settings → Language**, or choose **System default** to follow the operating-system
+locale. Restart the application after changing the language.
 
 The current `main` branch has the following localization status:
 
 | Status | Languages |
 |--------|-----------|
 | Complete source language | English |
-| Complete reviewed catalog (97.6% measured coverage; remaining identical text is invariant product names and technical terminology) | Swedish (`sv`) |
+| Reviewed catalog; technical names and API identifiers remain unchanged | Swedish (`sv`) |
 | AI-assisted catalog; linguistic review pending | Arabic, Czech, Danish, Dutch, Finnish, French, German, Hungarian, Italian, Japanese, Korean, Norwegian Bokmål, Persian, Polish, Portuguese (Brazil), Simplified Chinese, Spanish, Turkish |
 
 The application exposes all 20 language profiles. A catalog is compiled into a
@@ -300,11 +339,21 @@ The application exposes all 20 language profiles. A catalog is compiled into a
 Generated `.qm` files are build artifacts and are intentionally not committed; CI
 creates them from the reviewable Qt `.ts` sources in [`translations/`](translations/).
 
-To inspect current coverage or build eligible catalogs locally:
+To synchronize all source messages, refresh a language, and compile catalogs:
 
 ```bash
+python3 scripts/sync_translation_sources.py
+python3 scripts/update_translations.py --language sv --translate-fallbacks
 python3 scripts/compile_translations.py
 ```
+
+Repeat `--language` for additional catalogs. The synchronization step includes
+runtime preset labels and callback-based messages in their actual Qt contexts.
+The translation updater sends only public English UI source text to its batch
+provider. It protects formatting placeholders, API names, URLs, and HTML markup;
+if a provider cannot preserve markers, only plain text fragments are translated
+and the protected content is reconstructed locally. Catalog checks reject lost
+placeholders, changed HTML structure, and translation-provider artifacts.
 
 ## 📚 Documentation
 
